@@ -1,5 +1,10 @@
-<!-- agents-assemble: paste this into the repository's CLAUDE.md, below its own sections (stack, commands, routes,
-     Invariants, Conventions). The skills cite "CLAUDE.md § Invariants", "§ Conventions" and "§ Never violate". -->
+<!-- agents-assemble: paste this into the repository's CLAUDE.md, below its own sections. The skills cite these
+     sections of CLAUDE.md by name, so give each one:
+       ## Layout        where things live (entry points, modules, tests)
+       ## Domain facts  what the app is, who uses it and at what size (questions are sized for it), what it stores
+       ## Invariants    the rules that break the app when broken
+       ## Conventions   style and structure rules
+     and keep "## Never violate" below. -->
 
 ## Which skill to use
 

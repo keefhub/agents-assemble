@@ -68,8 +68,7 @@ Only when a stop prediction fired. Ask in business terms, then record in §4:
   intent, say so and ask which wins. Standing context is not overridden silently.
 - **Propose, don't dictate.** Offer constraints the standing context implies (permissions, privacy,
   cost) as a short list to accept, edit or drop.
-- **Size for this app** (CLAUDE.md § Domain facts: a family business, two to three people, ceiling
-  ten). Do not interrogate about concurrency, scale, multi-tenancy, compliance or the like; decide the
+- **Size for this app** (the size and users CLAUDE.md § Domain facts gives). Do not interrogate about concurrency, scale, multi-tenancy, compliance or the like; decide the
   simple way and note it under §8.
 - **Stop asking when a theme is closed.** A theme with nothing to add is recorded as "None" with the
   owner's say-so, not skipped.
