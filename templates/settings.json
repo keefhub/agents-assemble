@@ -1,0 +1,11 @@
+{
+  "model": "opus",
+  "extraKnownMarketplaces": {
+    "agents-assemble": {
+      "source": { "source": "github", "repo": "keefhub/agents-assemble" }
+    }
+  },
+  "enabledPlugins": {
+    "agents-assemble@agents-assemble": true
+  }
+}

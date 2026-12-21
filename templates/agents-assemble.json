@@ -1,0 +1,8 @@
+{
+  "baseBranch": "develop",
+  "protectedBranches": ["develop", "main", "master"],
+  "screensDir": "src/app/",
+  "docFiles": ["CLAUDE.md", "Reference.md", ".claude/repo-profile.md"],
+  "localChecks": ".claude/check-task.local.sh",
+  "knownDirty": []
+}
