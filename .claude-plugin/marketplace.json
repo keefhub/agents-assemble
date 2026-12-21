@@ -1,0 +1,11 @@
+{
+  "name": "agents-assemble",
+  "owner": { "name": "keefhub" },
+  "plugins": [
+    {
+      "name": "agents-assemble",
+      "source": "./",
+      "description": "The agentic feature pipeline: skills, agents and the Bash guard hook. Pair it with the agents-assemble npm package for the conveyor CLI."
+    }
+  ]
+}

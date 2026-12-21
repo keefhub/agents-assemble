@@ -1,0 +1,35 @@
+{
+  "name": "agents-assemble",
+  "version": "1.0.0",
+  "description": "A shared agentic feature pipeline for Claude Code: skills, agents and the conveyor CLI that runs them.",
+  "license": "UNLICENSED",
+  "private": true,
+  "bin": {
+    "aa": "bin/aa.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "hooks",
+    "agents",
+    "skills",
+    ".claude-plugin",
+    "docs",
+    "templates"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22",
+    "typescript": "^5.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "agents-assemble",
+  "version": "1.0.0",
+  "description": "The agentic feature pipeline: intent, stories, spec, build on the conveyor, review and one pull request. Skills, agents and the Bash guard hook.",
+  "author": { "name": "keefhub" },
+  "repository": "https://github.com/keefhub/agents-assemble",
+  "keywords": ["pipeline", "agents", "spec", "tdd", "factory"]
+}
