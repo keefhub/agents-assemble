@@ -25,7 +25,7 @@ Also read: the standing context (OVERVIEW §1–3, at the path `.claude/repo-pro
 You cannot ask the user anything. Wherever a question arises, decide it:
 
 1. Take the smaller option **that still keeps every capability the intent or the story names** and satisfies every scenario, and record it in `## 2. Decisions` tagged `[auto]`, in one line: what, and why in a clause. A decision that still removes or narrows a named capability is tagged `[auto: narrows intent §<n>]` or `[auto: narrows story]` in place of `[auto]`, and says what was narrowed; these go first in the pull request ([node_modules/agents-assemble/docs/factory/decisions.md](node_modules/agents-assemble/docs/factory/decisions.md)). One that narrows a definition-of-done line is tagged `[auto: narrows intent §6]` and recorded honestly: the build then stops for the owner. Never hide a narrowing under a plain `[auto]`. Only a ruling the intent itself makes is `[human: intent §N]`; a point a brief leaves "for the spec writer to decide" is `[auto]`.
-2. **Size the answer for this application:** an internal admin panel used by at most five people. A question that only matters at enterprise scale gets the simple answer and an `[auto]` line.
+2. **Size the answer for this application** (its size and users are in `CLAUDE.md` § Domain facts). A question that only matters at enterprise scale gets the simple answer and an `[auto]` line.
 3. **Never rule against the story.** A decision may not drop, weaken or add a scenario.
 
 Stop (`STATUS: BLOCKED`) only when:

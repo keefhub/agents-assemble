@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Turns one plain-language requirement into the input the rest of the pipeline needs: an impact analysis, a decomposition into right-sized features, and — one invocation per feature — a `docs/features/<slug>/story.md` whose Gherkin scenarios were **confirmed by the user**, not inferred.
 
-This skill is **stage 0** of the workflow in [CLAUDE.md](../../../CLAUDE.md) § AI Agent Implementation Workflow:
+This skill is **stage 0** of the workflow in `CLAUDE.md` § AI Agent Implementation Workflow:
 
 ```
 layman requirement -> /help-discover-this -> docs/features/<slug>/story.md
@@ -42,7 +42,7 @@ Mode A never writes a story. Mode B never handles two features. A requirement th
 5. **Every taxonomy category is closed explicitly** — with scenarios, or with `N/A — <reason>`. Skipping one silently is the failure this skill exists to prevent.
 6. **Business language only in scenarios.** A `Scenario:` step never names a React component, hook, file path, library, CSS class, database table/column, or storage key. Assert what the user sees or what survives a refresh.
 7. **A conflict with `OVERVIEW.md` §2 or §3 stops the run and asks.** Standing context is not overridden silently.
-8. **Size every question for this application.** It is an internal admin panel used by at most five people for now (`CLAUDE.md` § Domain facts); it will be scaled when more people use it. A candidate that only matters at enterprise scale is **yours to decide, not the user's to answer**: heavy concurrency and simultaneous edits, very long lists and their performance, multi-tenancy, SSO, compliance-grade audit trails, rate limits beyond what is built, internationalisation, offline use, bulk operations nobody asked for. Take the simple option, and write it into `## Assumptions`, `## Out of Scope` or `## Deferred` with one line of why. Ask the user only what changes what is stored, who may see or change it, or what a person using the panel actually sees.
+8. **Size every question for this application.** Its size and who uses it are in `CLAUDE.md` § Domain facts; size for that, not for a scale it does not have. A candidate that only matters at enterprise scale is **yours to decide, not the user's to answer**: heavy concurrency and simultaneous edits, very long lists and their performance, multi-tenancy, SSO, compliance-grade audit trails, rate limits beyond what is built, internationalisation, offline use, bulk operations nobody asked for. Take the simple option, and write it into `## Assumptions`, `## Out of Scope` or `## Deferred` with one line of why. Ask the user only what changes what is stored, who may see or change it, or what a person using it actually sees.
 
 ## Mode A — impact analysis and decomposition
 
@@ -112,7 +112,7 @@ Fail any test → re-split. Two slices that each fail test 3 on their own usuall
 ### Phase 4 — Slugs and build order (gate A4)
 
 - Slug = kebab-case of the feature title. It must be free: `ls docs/features/<slug>` must find nothing. The slug is the feature's permanent identity — folder name, commit scope, and `/spec-this` argument — so pick it once.
-- **Build position** — where each slice lands in the order table in [CLAUDE.md](../../../CLAUDE.md), with one line of why. Dependencies may only point at already-built features or earlier-placed new slices. A cycle means Phase 2 split wrongly.
+- **Build position** — where each slice lands in the order table in `CLAUDE.md`, with one line of why. Dependencies may only point at already-built features or earlier-placed new slices. A cycle means Phase 2 split wrongly.
 
 ### Phase 5 — Approval and write (gate A5)
 

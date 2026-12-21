@@ -29,7 +29,7 @@ The conveyor's input brief (`.run-logs/<slug>/briefs/*-review-input.md` or `feat
 
 Check that each test titled `[guard]` is genuinely an absence/invariant check and not a weakened behaviour test; a behaviour test marked `[guard]` is `vacuous-test`, `blocking`. The index lists every guard under "Guard tests to judge" (`GUARD: <title>`): give each a verdict in `guards` (`{ title, verdict: "absence" | "real" | "vacuous", why }`); a `[regression]` test (in a fix Step, for behaviour an earlier Step built) gets `real` if it would fail were the fixed behaviour to break, else `vacuous`; a `vacuous` verdict fails the review and a missing one makes it incomplete.
 
-Size your findings for what this is: an internal admin panel used by at most five people. A missing optimisation for scale is a `note`, never `blocking`. A wrong result, a rule the spec states and the code breaks, a hole in who may see or change data, or a test that cannot fail is `blocking`.
+Size your findings for what this is (its size and users are in `CLAUDE.md` § Domain facts). A missing optimisation for scale is a `note`, never `blocking`. A wrong result, a rule the spec states and the code breaks, a hole in who may see or change data, or a test that cannot fail is `blocking`.
 
 ## Report
 

@@ -19,7 +19,9 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "check:plugin": "node scripts/check-plugin.mjs",
+    "smoke": "bash scripts/smoke-consumer.sh"
   },
   "dependencies": {
     "tsx": "^4.23.15"
