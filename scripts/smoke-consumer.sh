@@ -100,7 +100,7 @@ out="$(npx --no-install aa root)"
 expect_line "$out" "node_modules/agents-assemble$" "aa resolves the installed package"
 
 step "aa init"
-out="$(npx --no-install aa init --production main)"
+out="$(npx --no-install aa init --production main --dry-run)"
 expect_line "$out" "^This is the plan; nothing was written" "aa init plans from the installed package"
 
 step "check:spec"
