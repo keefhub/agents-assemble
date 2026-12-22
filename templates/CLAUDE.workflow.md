@@ -18,6 +18,7 @@ plausible.
 | A rough feature idea that needs stories + acceptance criteria            | `user-story-creator`         |
 | **Existing** UI looks generic/dated and should be upgraded               | `redesign-existing-projects` |
 | A **new** section/page/component being designed from scratch             | `design-taste-frontend`      |
+| Signed-in app UI (admin panel, dashboard, internal tool): a consistent kit | `calm-ui-system`            |
 
 The design pair splits on existing vs. new: reworking what is already on the
 page is `redesign-existing-projects`; adding something that does not exist yet is

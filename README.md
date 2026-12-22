@@ -23,8 +23,35 @@ its house rules. A fix to the pipeline reaches every repository on its next upgr
 
 ---
 
+## Set up a repository
+
+One command brings a new or existing repository up to the standard kept here: the feature pipeline with its skills,
+agents and rules, and [GitHub Actions CI/CD](blueprints/ci-cd/README.md) for a Node or Next.js project on Vercel, with
+or without Supabase.
+
+A new project needs its app first (for example `npx create-next-app@latest .`). Then, from the repository root on a new
+branch:
+
+```bash
+npx github:keefhub/agents-assemble init --production main
+```
+
+That only shows the plan. Run it again with `--write` to write the files, then follow the steps it prints. It adds what
+is missing and never replaces what is there, so it is safe on an existing repository and safe to run again.
+
+| Option | What it does |
+| --- | --- |
+| `--production <branch>` | The live branch. Required when the remote's default branch is not known |
+| `--staging <branch>` | The branch pull requests go into. Default `develop` |
+| `--production-url`, `--staging-url` | The site's addresses, to check it after each deploy |
+| `--no-cicd` | The pipeline only |
+| Any other | Passed to the CI/CD blueprint ([options](blueprints/ci-cd/README.md#options-of-initmjs)) |
+
+---
+
 ## Contents
 
+- [Set up a repository](#set-up-a-repository)
 - [How it works](#how-it-works)
   - [The pipeline](#the-pipeline)
   - [The conveyor: one step, end to end](#the-conveyor-one-step-end-to-end)
@@ -238,6 +265,9 @@ A run survives a dead session. Run the same command again and it picks up where 
 
 ## How a repository uses it
 
+[`aa init`](#set-up-a-repository) does steps 1 to 3 below, except installing the packages and filling in the facts.
+They are written out here to explain what it adds, and for doing it by hand.
+
 agents-assemble comes in two parts, both from this repository. The **plugin** gives Claude Code the skills, agents and
 guard hook. The **npm package** gives the repository the conveyor and the gate that those skills call.
 
@@ -302,7 +332,7 @@ Add the marketplace and enable the plugin in the repository's `.claude/settings.
 }
 ```
 
-Everyone who opens the repository in Claude Code, cloud sessions included, gets the 18 skills, the 19 agents and the
+Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 19 agents and the
 guard hook. `"model": "opus"` puts the chat session, the orchestrator, on Opus.
 
 To try it in one session without committing anything:
@@ -317,7 +347,7 @@ Plugin skills are namespaced. If another plugin has a skill of the same name, us
 ### 2. Install the package
 
 ```bash
-npm install -D github:keefhub/agents-assemble#v1.0.0
+npm install -D github:keefhub/agents-assemble
 ```
 
 Then map the npm scripts the skills call onto the `aa` launcher:
@@ -404,6 +434,7 @@ done you get one pull request with:
 | `/user-story-creator` | Turns a rough request into user stories with acceptance criteria |
 | `/design-taste-frontend` | Designs new UI that does not look templated |
 | `/redesign-existing-projects` | Upgrades existing UI without breaking it |
+| `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of tokens, components, flows and words |
 
 ### Agents
 
@@ -569,7 +600,7 @@ on commands or stop tokens. The plugin updates through the marketplace; `/plugin
 npm install
 npm run typecheck      # tsc over src/ and test/
 npm run check:plugin   # manifests, agent and skill front matter, cited paths and links
-npm test               # 228 Playwright tests, Node only (no browser), about 3 minutes
+npm test               # 233 Playwright tests, Node only (no browser), about 3 minutes
 npm run smoke          # pack, install in a fresh repository, run every script the skills call
 ```
 
@@ -583,7 +614,7 @@ real repository the same way.
 ```mermaid
 flowchart LR
     PR(["pull request / push to main"]) --> S["<b>Static checks</b><br/>typecheck · bash -n<br/>ShellCheck · check:plugin"]
-    PR --> T["<b>Conveyor tests</b><br/>228 Playwright tests<br/>(results kept on failure)"]
+    PR --> T["<b>Conveyor tests</b><br/>233 Playwright tests<br/>(results kept on failure)"]
     PR --> M["<b>Consumer install</b><br/>Node 20 and 22<br/>npm run smoke"]
     TAG(["tag vX.Y.Z"]) --> REL["<b>Release</b><br/>versions match the tag · every check<br/>GitHub release"]
 ```
@@ -606,7 +637,7 @@ When you change the pipeline:
 
 ```
 .claude-plugin/      plugin.json and marketplace.json (this repository is its own marketplace)
-skills/              the 18 skills
+skills/              the 19 skills
 agents/              the 19 agents (the plugin's, and the conveyor's workers)
 hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json
@@ -616,6 +647,7 @@ src/verify/          the run digest
 src/playwright/      needs-server.ts, a helper for a consumer's playwright.config.ts
 docs/                workflow-profile.md (the shared profile) and factory/ (contract and design docs)
 templates/           what a repository copies in
+blueprints/          init.mjs (`aa init`) and ci-cd/ (the GitHub Actions blueprint)
 examples/            my-portfolio's config, gate rules and migration notes
 scripts/             check-plugin.mjs and smoke-consumer.sh (CI helpers, not shipped)
 test/                the conveyor's tests
