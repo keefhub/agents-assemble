@@ -19,6 +19,7 @@ const commands = {
   "check-task": ["bash", "src/sh/check-task.sh"],
   "check-spec": ["bash", "src/sh/check-spec.sh"],
   "step-packet": ["bash", "src/sh/step-packet.sh"],
+  "check-structure": ["node", "src/structure/check.mjs"],
   guard: ["bash", "hooks/guard-bash.sh"],
   init: ["node", "blueprints/init.mjs"],
   "github-setup": ["node", "blueprints/ci-cd/github-setup.mjs"],
@@ -42,6 +43,7 @@ const defaults = {
   docFiles: ["CLAUDE.md", "Reference.md", ".claude/repo-profile.md"],
   localChecks: ".claude/check-task.local.sh",
   knownDirty: [],
+  codeStructure: false,
 };
 let config = defaults;
 const file = path.join(process.cwd(), ".claude", "agents-assemble.json");
@@ -62,6 +64,7 @@ const env = {
   AA_DOC_FILES: config.docFiles.join(" "),
   AA_LOCAL_CHECKS: config.localChecks,
   AA_KNOWN_DIRTY: config.knownDirty.join(" "),
+  AA_CODE_STRUCTURE: config.codeStructure ? "1" : "",
 };
 
 const [runner, script] = commands[cmd];

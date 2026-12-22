@@ -30,7 +30,7 @@ test("INIT-01: a new project gets the pipeline and the CI/CD, and a second run c
   expect(snapshot(dir)).toBe(before);
   expect(init(dir, "--staging", "sit").status).toBe(0);
   for (const f of [".claude/repo-profile.md", "docs/features/OVERVIEW.md", "docs/factory/extension-points.md", "playwright.config.ts", ".github/workflows/cicd.yml"]) expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
-  expect(JSON.parse(read(dir, ".claude/agents-assemble.json"))).toMatchObject({ baseBranch: "sit", protectedBranches: ["sit", "main", "master"] });
+  expect(JSON.parse(read(dir, ".claude/agents-assemble.json"))).toMatchObject({ baseBranch: "sit", codeStructure: true, protectedBranches: ["sit", "main", "master"] });
   expect(JSON.parse(read(dir, ".claude/settings.json")).enabledPlugins).toEqual({ "agents-assemble@agents-assemble": true });
   expect(JSON.parse(read(dir, "package.json")).scripts).toMatchObject({ factory: "aa factory", typecheck: "tsc --noEmit", "lint:new": "npm run lint", build: "next build" });
   expect(JSON.parse(read(dir, ".github/cicd/config.json")).checks).toEqual(["npm run typecheck", "npm run lint:new", "npm run build"]);

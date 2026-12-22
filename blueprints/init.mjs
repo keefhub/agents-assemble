@@ -107,6 +107,7 @@ const name = pkg.name ?? path.basename(root);
 const config = JSON.parse(template("agents-assemble.json"));
 config.baseBranch = staging;
 config.protectedBranches = [...new Set([staging, ...(production ? [production] : []), "main", "master"])];
+config.codeStructure = Boolean(deps.next); // docs/code-structure.md is written for Next.js
 if (!has("src/app") && has("app")) config.screensDir = "app/";
 createOnly(".claude/agents-assemble.json", show(config));
 createOnly(".claude/repo-profile.md", template("repo-profile.md").replaceAll("<repository name>", name).replaceAll("`develop`", `\`${staging}\``));
