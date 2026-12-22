@@ -4,6 +4,15 @@
 
 [![ci](https://github.com/keefhub/agents-assemble/actions/workflows/ci.yml/badge.svg)](https://github.com/keefhub/agents-assemble/actions/workflows/ci.yml)
 
+**To set it up,** run this in the root of your repository, on a new branch:
+
+```bash
+npx github:keefhub/agents-assemble init
+```
+
+Then follow the steps it prints. You need Node 22 or later, git and a `package.json`
+([details and options](#set-up-a-repository)).
+
 agents-assemble is a feature pipeline for [Claude Code](https://code.claude.com) that any repository can share. You
 describe a feature in plain words and answer one short interview. From there a team of AI workers takes it to a
 reviewed pull request without asking you anything else:
