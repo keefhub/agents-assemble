@@ -20,6 +20,8 @@ const commands = {
   "check-spec": ["bash", "src/sh/check-spec.sh"],
   "step-packet": ["bash", "src/sh/step-packet.sh"],
   guard: ["bash", "hooks/guard-bash.sh"],
+  init: ["node", "blueprints/init.mjs"],
+  "github-setup": ["node", "blueprints/ci-cd/github-setup.mjs"],
 };
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -63,6 +65,6 @@ const env = {
 };
 
 const [runner, script] = commands[cmd];
-const argv = runner === "tsx" ? [process.execPath, [tsx, path.join(pkg, script), ...rest]] : ["bash", [path.join(pkg, script), ...rest]];
+const argv = runner === "node" ? [process.execPath, [path.join(pkg, script), ...rest]] : runner === "tsx" ? [process.execPath, [tsx, path.join(pkg, script), ...rest]] : ["bash", [path.join(pkg, script), ...rest]];
 const r = spawnSync(argv[0], argv[1], { stdio: "inherit", env });
 process.exit(r.status ?? 1);

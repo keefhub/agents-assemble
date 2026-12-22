@@ -1,6 +1,6 @@
 {
   "name": "agents-assemble",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A shared agentic feature pipeline for Claude Code: skills, agents and the conveyor CLI that runs them.",
   "license": "UNLICENSED",
   "private": true,
@@ -15,7 +15,8 @@
     "skills",
     ".claude-plugin",
     "docs",
-    "templates"
+    "templates",
+    "blueprints"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

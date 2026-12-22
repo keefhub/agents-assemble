@@ -23,7 +23,7 @@ step "pack"
 tarball="$(ls "$work"/agents-assemble-*.tgz)"
 echo "$tarball"
 listing="$(tar tzf "$tarball")"
-for f in bin/aa.mjs src/factory/cli.ts src/sh/check-task.sh hooks/guard-bash.sh agents/factory-orchestrator.md skills/ship-this/SKILL.md docs/workflow-profile.md templates/repo-profile.md; do
+for f in bin/aa.mjs src/factory/cli.ts src/sh/check-task.sh hooks/guard-bash.sh agents/factory-orchestrator.md skills/ship-this/SKILL.md docs/workflow-profile.md templates/repo-profile.md blueprints/init.mjs blueprints/ci-cd/init.mjs blueprints/ci-cd/github-setup.mjs blueprints/ci-cd/templates/cicd.yml; do
   grep -qx "package/$f" <<< "$listing" || { echo "smoke: FAIL the package lacks $f"; exit 1; }
 done
 if grep -qE '^package/(test|examples|node_modules)/' <<< "$listing"; then echo "smoke: FAIL the package ships test/, examples/ or node_modules/"; exit 1; fi
@@ -98,6 +98,10 @@ git commit -q -m "consumer"
 step "aa root"
 out="$(npx --no-install aa root)"
 expect_line "$out" "node_modules/agents-assemble$" "aa resolves the installed package"
+
+step "aa init"
+out="$(npx --no-install aa init --production main)"
+expect_line "$out" "^This is the plan; nothing was written" "aa init plans from the installed package"
 
 step "check:spec"
 out="$(npm run -s check:spec -- demo 2>&1 || true)"
