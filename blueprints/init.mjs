@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `aa init`: brings a repository up to the agents-assemble standard in one go: the feature pipeline's files and the
-// CI/CD blueprint. Shows a plan by default; writes only with --write. It adds what is missing, never replaces what is
-// there, and never commits, pushes or calls the network. Every option except --no-cicd is passed to ci-cd/init.mjs.
+// CI/CD blueprint, then installs the packages. It adds what is missing, never replaces what is there, and never commits
+// or pushes. --dry-run only shows the plan. Options it does not know are passed to ci-cd/init.mjs, which checks them.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -20,11 +20,14 @@ const option = (name) => {
   return argv[i].includes("=") ? argv[i].slice(name.length + 3) : argv[i + 1];
 };
 if (argv.includes("--help")) {
-  console.log("usage: aa init [--write] [--no-cicd] [the options of blueprints/ci-cd/README.md]");
+  console.log("usage: aa init [--dry-run] [--no-cicd] [--no-install] [the options of blueprints/ci-cd/README.md]");
   process.exit(0);
 }
-const write = argv.includes("--write");
+const dryRun = argv.includes("--dry-run");
 const cicd = !argv.includes("--no-cicd");
+const OWN = ["--dry-run", "--no-cicd", "--no-install", "--write"]; // --write is the default now; still accepted
+const passed = argv.filter((a) => !OWN.includes(a));
+if (!cicd) for (const a of passed) if (a.startsWith("-") && !/^--(target|staging|production)(=|$)/.test(a)) die(`${a} is not an option that works with --no-cicd`);
 const root = path.resolve(option("target") ?? ".");
 const at = (rel) => path.join(root, rel);
 const has = (rel) => fs.existsSync(at(rel));
@@ -37,11 +40,13 @@ const json = (rel) => {
     return die(`${rel} is not plain JSON (${e.message}); nothing was written`);
   }
 };
+const git = (...a) => (spawnSync("git", ["-C", root, ...a], { encoding: "utf8" }).stdout ?? "").trim();
 const show = (value) => JSON.stringify(value, null, 2) + "\n";
 
 if (!has(".git")) die(`${root} is not the root of a git repository (run git init first)`);
 if (!has("package.json")) die("there is no package.json yet; create the app first (for example npx create-next-app@latest .)");
 
+const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lock") || has("bun.lockb") ? "bun" : "npm";
 const planned = [];
 const notes = [];
 const plan = (rel, body, why = "") => {
@@ -69,9 +74,19 @@ if (added.length) plan("package.json", show({ ...pkg, scripts }), `scripts ${add
 
 // ---- the CI/CD blueprint: planned first, so its stop leaves everything untouched -----------------------------------
 const saved = has(".github/cicd/config.json") ? json(".github/cicd/config.json") : null;
-const cicdArgs = argv.filter((a) => a !== "--write" && a !== "--no-cicd");
+const staging = option("staging") ?? saved?.staging ?? "develop";
+// The live branch: the remote's default branch, else main or master when only one of them exists. Never a wider guess.
+function findProduction() {
+  const remote = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
+  if (remote && remote !== staging) return remote;
+  const branches = [git("symbolic-ref", "--short", "HEAD"), ...git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads", "refs/remotes/origin").split("\n").map((b) => b.replace(/^origin\//, ""))];
+  const found = ["main", "master"].filter((b) => b !== staging && branches.includes(b));
+  return found.length === 1 ? found[0] : undefined;
+}
+const production = option("production") ?? saved?.production ?? findProduction();
+const cicdArgs = [...passed];
+if (production && option("production") === undefined) cicdArgs.push("--production", production);
 if (!saved && option("check") === undefined) {
-  const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : "npm";
   const test = scripts.test && !/no test specified/.test(scripts.test) ? "test" : undefined;
   const names = [["typecheck", "type-check"].find((n) => scripts[n]), ["lint:new", "lint"].find((n) => scripts[n]), test, scripts.build && "build"];
   for (const name of names.filter(Boolean)) cicdArgs.push("--check", `${pm} run ${name}`);
@@ -81,15 +96,13 @@ let cicdPlan = "";
 if (cicd) {
   const r = runCicd();
   if (r.status !== 0) {
-    process.stderr.write(r.stdout + r.stderr);
+    process.stderr.write(r.stdout + r.stderr + "To set up the pipeline without the CI/CD, add --no-cicd.\n");
     process.exit(1);
   }
   cicdPlan = r.stdout.replace(/\nThis is the plan;.*\n?$/s, "");
 }
 
 // ---- the pipeline's own files --------------------------------------------------------------------------------------
-const staging = option("staging") ?? saved?.staging ?? "develop";
-const production = option("production") ?? saved?.production;
 const name = pkg.name ?? path.basename(root);
 const config = JSON.parse(template("agents-assemble.json"));
 config.baseBranch = staging;
@@ -128,7 +141,7 @@ if (body.trimEnd() !== claude.trimEnd()) plan("CLAUDE.md", body, "the pipeline's
 
 const ignore = has(".gitignore") ? text(".gitignore") : "";
 const lines = ignore.split(/\r?\n/).map((l) => l.trim().replace(/^\/|\/$/g, ""));
-const missing = [".run-logs", "test-results", "playwright-report"].filter((l) => !lines.includes(l));
+const missing = ["node_modules", ".run-logs", "test-results", "playwright-report"].filter((l) => !lines.includes(l));
 if (missing.length) plan(".gitignore", (ignore && !ignore.endsWith("\n") ? ignore + "\n" : ignore) + missing.map((l) => `${l}/\n`).join(""), missing.join(", "));
 
 // ---- report, then write --------------------------------------------------------------------------------------------
@@ -137,8 +150,8 @@ for (const [verb, rel, , why] of planned) console.log(`${verb.padEnd(7)} ${rel}$
 if (!planned.length) console.log("Nothing to add.");
 for (const n of notes) console.log(`\nNOTE  ${n}`);
 if (cicd) console.log(`\nCI/CD\n\n${cicdPlan.trimEnd()}`);
-if (!write) {
-  console.log("\nThis is the plan; nothing was written. Run it again with --write.");
+if (dryRun) {
+  console.log("\nThis is the plan; nothing was written. Run it again without --dry-run.");
   process.exit(0);
 }
 if (cicd) {
@@ -153,12 +166,24 @@ for (const [, rel, content] of planned) {
   fs.writeFileSync(at(rel), content);
 }
 const install = ["agents-assemble", "@playwright/test"].filter((d) => !deps[d]).map((d) => (d === "agents-assemble" ? "github:keefhub/agents-assemble" : d));
-const add = has("pnpm-lock.yaml") ? "pnpm add -D" : has("yarn.lock") ? "yarn add -D" : "npm install -D";
+const add = [pm, ...(pm === "npm" ? ["install"] : ["add"]), "-D", ...install];
+let toInstall = install.length > 0;
+let failed = false;
+if (toInstall && !argv.includes("--no-install")) {
+  console.log(`\nInstalling: ${add.join(" ")}\n`);
+  failed = spawnSync(add[0], add.slice(1), { cwd: root, stdio: "inherit", shell: process.platform === "win32" }).status !== 0;
+  toInstall = failed;
+}
+const repo = git("remote", "get-url", "origin").match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/)?.[1] ?? "<owner/name>";
 const steps = [
-  ...(install.length ? [`Install the packages:  ${add} ${install.join(" ")}`] : []),
+  ...(toInstall ? [`Install the packages:  ${add.join(" ")}`] : []),
   'Open Claude Code here and say:  "Fill in the TODOs and placeholders in CLAUDE.md, .claude/repo-profile.md and docs/features/OVERVIEW.md from this repository"',
-  ...(cicd ? [`Commit on a branch, push it and ${staging}, then set up GitHub:  npx aa github-setup --repo <owner/name>  (a plan until you add --apply)`, `Open a pull request into ${staging}. Once it is merged, run github-setup with --apply again to turn on the branch rules`] : ["Commit on a branch and open a pull request"]),
+  `Commit on a branch and open a pull request into ${staging}`,
 ];
-console.log("\nWritten. Next:");
+console.log(failed ? "\nThe files are written, but the install failed (see above). Next:" : "\nDone. Next:");
 steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
-if (cicd) console.log("\nA Supabase project also needs its database secrets before the first merge: blueprints/ci-cd/README.md, step 3.");
+if (cicd) {
+  console.log(`\nTo make GitHub enforce the checks, once ${staging} and ${production} are both on GitHub and that pull request is merged:\n  npx aa github-setup --repo ${repo} --apply`);
+  if (has("supabase/migrations")) console.log("This project has Supabase migrations: before that merge, run the command above once and set the database secrets (blueprints/ci-cd/README.md, steps 2 and 3).");
+}
+process.exit(failed ? 1 : 0);

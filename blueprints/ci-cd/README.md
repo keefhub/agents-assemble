@@ -26,7 +26,7 @@ Vercel deploys the site through its own Git integration. Everything here is free
 
 Needs Node 22 or later, git, and the `gh` CLI signed in as a repository admin.
 
-**1. Plan, then write.** `aa init` (this repository's README) runs this together with the feature pipeline. For the CI/CD alone, from the repository root, on a new branch:
+**1. Plan, then write.** `aa init` (this repository's README) runs this together with the feature pipeline, and writes straight away. For the CI/CD alone, from the repository root, on a new branch:
 
 ```sh
 node <path>/ci-cd/init.mjs --production main \
@@ -70,7 +70,7 @@ If it lists a migration whose tables are already there, and the migration is not
 | `--no-codeql` | CodeQL is on |
 | `--target <folder>`, `--write`, `--update` | Current folder, off, off |
 
-Choices are saved in `.github/cicd/config.json`. To change one, or to take a newer blueprint, run `init` again with `--update --write`. For a false alarm from the leaked-secret check, add the file's path to `policyIgnore` there.
+Choices are saved in `.github/cicd/config.json`. To change one, or to take a newer blueprint, run `init` again with `--update` (plus `--write` when you run `ci-cd/init.mjs` directly). For a false alarm from the leaked-secret check, add the file's path to `policyIgnore` there.
 
 ## Rules to keep
 

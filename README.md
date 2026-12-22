@@ -33,18 +33,22 @@ A new project needs its app first (for example `npx create-next-app@latest .`). 
 branch:
 
 ```bash
-npx github:keefhub/agents-assemble init --production main
+npx github:keefhub/agents-assemble init
 ```
 
-That only shows the plan. Run it again with `--write` to write the files, then follow the steps it prints. It adds what
-is missing and never replaces what is there, so it is safe on an existing repository and safe to run again.
+It writes the files, installs the packages and prints the few steps left. It adds what is missing, never replaces what
+is there, and never commits or pushes, so it is safe on an existing repository and safe to run again.
+
+Most repositories need no options:
 
 | Option | What it does |
 | --- | --- |
-| `--production <branch>` | The live branch. Required when the remote's default branch is not known |
+| `--dry-run` | Shows the plan and changes nothing |
+| `--production <branch>` | The live branch. Default: the remote's default branch, else `main` or `master`, whichever exists |
 | `--staging <branch>` | The branch pull requests go into. Default `develop` |
 | `--production-url`, `--staging-url` | The site's addresses, to check it after each deploy |
 | `--no-cicd` | The pipeline only |
+| `--no-install` | Writes the files without installing the packages |
 | Any other | Passed to the CI/CD blueprint ([options](blueprints/ci-cd/README.md#options-of-initmjs)) |
 
 ---
@@ -265,8 +269,7 @@ A run survives a dead session. Run the same command again and it picks up where 
 
 ## How a repository uses it
 
-[`aa init`](#set-up-a-repository) does steps 1 to 3 below, except installing the packages and filling in the facts.
-They are written out here to explain what it adds, and for doing it by hand.
+[`aa init`](#set-up-a-repository) does steps 1 to 3 below, except filling in the facts. They are written out here to explain what it adds, and for doing it by hand.
 
 agents-assemble comes in two parts, both from this repository. The **plugin** gives Claude Code the skills, agents and
 guard hook. The **npm package** gives the repository the conveyor and the gate that those skills call.
@@ -600,7 +603,7 @@ on commands or stop tokens. The plugin updates through the marketplace; `/plugin
 npm install
 npm run typecheck      # tsc over src/ and test/
 npm run check:plugin   # manifests, agent and skill front matter, cited paths and links
-npm test               # 233 Playwright tests, Node only (no browser), about 3 minutes
+npm test               # 236 Playwright tests, Node only (no browser), about 3 minutes
 npm run smoke          # pack, install in a fresh repository, run every script the skills call
 ```
 
@@ -614,7 +617,7 @@ real repository the same way.
 ```mermaid
 flowchart LR
     PR(["pull request / push to main"]) --> S["<b>Static checks</b><br/>typecheck · bash -n<br/>ShellCheck · check:plugin"]
-    PR --> T["<b>Conveyor tests</b><br/>233 Playwright tests<br/>(results kept on failure)"]
+    PR --> T["<b>Conveyor tests</b><br/>236 Playwright tests<br/>(results kept on failure)"]
     PR --> M["<b>Consumer install</b><br/>Node 20 and 22<br/>npm run smoke"]
     TAG(["tag vX.Y.Z"]) --> REL["<b>Release</b><br/>versions match the tag · every check<br/>GitHub release"]
 ```
