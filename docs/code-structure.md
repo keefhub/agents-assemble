@@ -32,7 +32,7 @@ src/
 │   └── orders/
 │       ├── orders.service.ts         business layer
 │       ├── orders.repository.ts      data access layer
-│       ├── orders.schema.ts          the shape of what comes in
+│       ├── orders.validation.ts      the shape of what comes in (not the database)
 │       └── orders.types.ts           the domain's own types
 │
 ├── lib/                              technical code with no domain
@@ -75,7 +75,7 @@ placeholders.
 6. **One component per file,** named after it in kebab-case: `order-table.tsx` exports `OrderTable`. Small private
    parts may stay in the same file.
 7. **`"use client"` goes as low as possible:** on the component that needs it, never on a page or layout.
-8. A feature may import its module's types and schema, so the form and the server check the same shape.
+8. A feature may import its module's types and validation, so the form and the server check the same shape.
 
 ## Rules for the backend
 
@@ -105,12 +105,32 @@ export async function cancelOrder(user: User, id: string): Promise<Order> {
 }
 ```
 
+## Database changes
+
+The code is split by domain; the database is not. Every table change, whatever its domain, is a migration in the one
+folder `supabase/migrations/`. Domains share a database and refer to each other's tables, so the changes need one
+order, and CI/CD applies only that folder. Never put a migration in `modules/`.
+
+    supabase/migrations/
+    ├── 20261222090000_customers_create.sql
+    ├── 20261222091500_orders_create.sql
+    └── 20261223100000_orders_add_status.sql
+
+- **Name it `<timestamp>_<domain>_<change>.sql`,** the domain in snake_case and the timestamp 14 digits, later than every
+  migration already there. If another branch merges a later one first, rename yours with a new timestamp.
+- **One migration changes one domain** where it can, and is in the same pull request as the code that needs it.
+- **It must work with the code already live,** because the site deploys at the same time. Add first, use it in the next
+  release, remove last.
+- **Never edit a merged migration.** Add a new one.
+
+A repository with another migration tool keeps that tool's one folder and follows the same rules.
+
 ## Naming, so a file is found without searching
 
 - **A domain is a business noun, in the plural, in kebab-case:** `orders`, `gift-cards`. Never `common`, `shared`,
   `utils`, `helpers`, `misc` or `core`.
 - **A noun with its own data and rules is its own domain.** Refunds go in `modules/refunds/`, not in `modules/orders/`.
-- **A module holds only `<domain>.<role>.ts`,** the role being `service`, `repository`, `schema` or `types`. No other
+- **A module holds only `<domain>.<role>.ts`,** the role being `service`, `repository`, `validation` or `types`. No other
   file and no subfolder.
 - **Split a service or repository at about 300 lines, by action:** `orders.checkout.service.ts`.
 - **No `index.ts` that only re-exports.** Import the file that holds the code.
@@ -131,4 +151,4 @@ added to it. It checks folders, file names, the imports in the tables above, `fe
 `CLAUDE.md` lists the module. `npx aa check-structure` checks the whole repository, old code included.
 
 The rest is for the reviewers: whether a page or controller holds a business rule, whether permissions are in the
-business layer, and whether something deserves a domain of its own.
+business layer, whether a migration is named and split as above, and whether something deserves a domain of its own.

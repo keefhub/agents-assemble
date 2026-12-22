@@ -22,7 +22,7 @@ const BANNED = ["common", "shared", "util", "utils", "helper", "helpers", "misc"
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ROUTE_FILES = /^(page|layout|template|loading|error|global-error|not-found|global-not-found|default|forbidden|unauthorized|route|actions|sitemap|robots|manifest|(icon|apple-icon|opengraph-image|twitter-image)\d*)$/;
 const DRIVERS = /^(@supabase\/|@prisma\/client|drizzle-orm|kysely|pg$|postgres$|mysql2|mongodb$|mongoose$|better-sqlite3$|@neondatabase\/|@vercel\/postgres$|@planetscale\/|@libsql\/)/;
-const ROLE = "(service|repository|schema|types)";
+const ROLE = "(service|repository|validation|types)";
 
 const found = { FAIL: [], WARN: [] };
 const claude = fs.existsSync("CLAUDE.md") ? fs.readFileSync("CLAUDE.md", "utf8") : "";
@@ -53,7 +53,7 @@ function checkName(p, fail) {
   if (parts.length < 3) return fail(`it needs a domain folder: ${layer}/<domain>/`);
   if (BANNED.includes(domain) || !KEBAB.test(domain)) fail(`"${domain}" is not a domain name; use a business noun in kebab-case, such as orders`);
   if (parts.length > 3) return fail(`${layer}/${domain}/ has no subfolders`);
-  if (layer === "modules" && !new RegExp(`^${domain}(\\.[a-z0-9-]+)?\\.${ROLE}\\.ts$`).test(name)) fail(`a module holds only ${domain}.service.ts, ${domain}.repository.ts, ${domain}.schema.ts and ${domain}.types.ts`);
+  if (layer === "modules" && !new RegExp(`^${domain}(\\.[a-z0-9-]+)?\\.${ROLE}\\.ts$`).test(name)) fail(`a module holds only ${domain}.service.ts, ${domain}.repository.ts, ${domain}.validation.ts and ${domain}.types.ts`);
   if (layer === "features" && !(name === `${domain}.client.ts` || (KEBAB.test(stem) && stem !== "index" && (name.endsWith(".tsx") || /^use-/.test(stem))))) fail(`a feature holds components (order-table.tsx), hooks (use-order-filters.ts) and ${domain}.client.ts`);
 }
 
