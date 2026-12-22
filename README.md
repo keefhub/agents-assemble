@@ -517,7 +517,23 @@ Read by the conveyor, the gate (through the `aa` launcher) and the guard hook. E
 | `screensDir` | `"src/app/"` | Where the app's existing screens live: a spec revision that newly touches one counts as a rule change, not a plan slip |
 | `docFiles` | `["CLAUDE.md", "Reference.md", ".claude/repo-profile.md"]` | Docs the orchestrator edits: a change is a gate warning, never a manifest failure |
 | `localChecks` | `".claude/check-task.local.sh"` | The repository's own gate rules |
+| `codeStructure` | `false`; `aa init` sets `true` for a Next.js app | The gate holds new code to [docs/code-structure.md](docs/code-structure.md) |
 | `knownDirty` | `[]` | Files a tool rewrites on its own (for example `AGENTS.md` under `next dev`): ignored unless staged |
+
+### Code structure: pages and backend
+
+[docs/code-structure.md](docs/code-structure.md) says where code goes in a Next.js app, so workers can work out a
+file's path instead of searching for it:
+
+- **Pages:** a thin page in `app/`, its components in `features/<domain>/`, shared ones in `components/`
+- **Backend:** controller (`app/**/route.ts`, `actions.ts`) → business (`<domain>.service.ts`) → data access
+  (`<domain>.repository.ts`), the last two in `modules/<domain>/`
+
+With `"codeStructure": true` the gate fails a Step whose new files or imports break it. Code that was there before is
+left alone. To check a whole repository, run `npx aa check-structure`.
+
+To turn it on in a repository set up earlier, add that field and copy the "Pages and backend code" line from
+[templates/CLAUDE.workflow.md](templates/CLAUDE.workflow.md) into its `CLAUDE.md`.
 
 ### The repository's own gate rules
 
@@ -612,7 +628,7 @@ on commands or stop tokens. The plugin updates through the marketplace; `/plugin
 npm install
 npm run typecheck      # tsc over src/ and test/
 npm run check:plugin   # manifests, agent and skill front matter, cited paths and links
-npm test               # 236 Playwright tests, Node only (no browser), about 3 minutes
+npm test               # 239 Playwright tests, Node only (no browser), about 3 minutes
 npm run smoke          # pack, install in a fresh repository, run every script the skills call
 ```
 
@@ -626,7 +642,7 @@ real repository the same way.
 ```mermaid
 flowchart LR
     PR(["pull request / push to main"]) --> S["<b>Static checks</b><br/>typecheck · bash -n<br/>ShellCheck · check:plugin"]
-    PR --> T["<b>Conveyor tests</b><br/>236 Playwright tests<br/>(results kept on failure)"]
+    PR --> T["<b>Conveyor tests</b><br/>239 Playwright tests<br/>(results kept on failure)"]
     PR --> M["<b>Consumer install</b><br/>Node 20 and 22<br/>npm run smoke"]
     TAG(["tag vX.Y.Z"]) --> REL["<b>Release</b><br/>versions match the tag · every check<br/>GitHub release"]
 ```
@@ -655,9 +671,10 @@ hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json
 src/factory/         the conveyor CLI (TypeScript, run with tsx)
 src/sh/              check-task.sh (the gate), check-spec.sh (the spec lint), step-packet.sh
+src/structure/       the check of docs/code-structure.md
 src/verify/          the run digest
 src/playwright/      needs-server.ts, a helper for a consumer's playwright.config.ts
-docs/                workflow-profile.md (the shared profile) and factory/ (contract and design docs)
+docs/                workflow-profile.md (the shared profile), code-structure.md (where code goes) and factory/ (contract and design docs)
 templates/           what a repository copies in
 blueprints/          init.mjs (`aa init`) and ci-cd/ (the GitHub Actions blueprint)
 examples/            my-portfolio's config, gate rules and migration notes

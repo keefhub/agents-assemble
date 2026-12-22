@@ -57,14 +57,17 @@ Shared: `node_modules/agents-assemble/docs/workflow-profile.md` § Feature docs.
 
 ## Layers
 
-Used for a task's `[Layer]` tag (a label and context; the tier comes from § Gate risk tiers).
+Used for a task's `[Layer]` tag (a label and context; the tier comes from § Gate risk tiers). What each layer may do
+is in `node_modules/agents-assemble/docs/code-structure.md`; change the rows if this repository does not follow it.
 
 | Layer | Covers |
 | --- | --- |
-| `data` | … |
-| `domain` | … |
-| `route` | … |
-| `ui` | … |
+| `page` | `src/app/**/page.tsx`, `layout.tsx` |
+| `controller` | `src/app/**/route.ts`, `actions.ts` |
+| `business` | `src/modules/**/*.service.ts` |
+| `data-access` | `src/modules/**/*.repository.ts`, migrations |
+| `ui` | `src/features/**`, `src/components/**` |
+| `lib` | `src/lib/**` |
 | `e2e` | `e2e/**`, `playwright.config.ts` |
 | `tooling` | `scripts/**`, `.claude/**` |
 

@@ -19,6 +19,8 @@ export type RepoConfig = {
   localChecks: string;
   /** Paths a tool rewrites on its own (e.g. AGENTS.md under `next dev`): ignored by the gate unless staged. */
   knownDirty: string[];
+  /** The gate holds new code to docs/code-structure.md. Off unless the repository turns it on. */
+  codeStructure: boolean;
 };
 
 export const CONFIG_FILE = ".claude/agents-assemble.json";
@@ -30,6 +32,7 @@ export const DEFAULTS: RepoConfig = {
   docFiles: ["CLAUDE.md", "Reference.md", ".claude/repo-profile.md"],
   localChecks: ".claude/check-task.local.sh",
   knownDirty: [],
+  codeStructure: false,
 };
 
 let cached: { root: string; config: RepoConfig } | undefined;
@@ -59,5 +62,6 @@ export function configEnv(config: RepoConfig = loadConfig()): Record<string, str
     AA_DOC_FILES: config.docFiles.join(" "),
     AA_LOCAL_CHECKS: config.localChecks,
     AA_KNOWN_DIRTY: config.knownDirty.join(" "),
+    AA_CODE_STRUCTURE: config.codeStructure ? "1" : "",
   };
 }

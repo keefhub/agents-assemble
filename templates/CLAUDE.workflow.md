@@ -45,6 +45,7 @@ uses `docs/` instead and never touches them.
 ## Never violate (feature pipeline reviewers enforce these)
 
 - The **Invariants** above (this repository's own).
+- **Pages and backend code follow `node_modules/agents-assemble/docs/code-structure.md`** when `.claude/agents-assemble.json` has `"codeStructure": true`. Read it before you plan, add or review a file under `src/` (or `app/`): one folder per domain, controller → business → data access, thin pages. The gate checks it.
 - **A new dependency, devDependency or workflow file needs the owner's approval.**
 - **Never `git add -A`, `git add .`, or `git commit -a`.** Stage explicit paths.
 - **Playwright is the only test runner.** Specs live in `e2e/` and run against the built app.

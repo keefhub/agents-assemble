@@ -31,6 +31,7 @@
 #     carrying an id the Step does not name
 #   a dependency change the Step does not name, an .env* file, a staged known-dirty path (knownDirty in
 #     .claude/agents-assemble.json), a new e2e spec not named after its feature slug
+#   with "codeStructure": true in .claude/agents-assemble.json, a new file or import against docs/code-structure.md
 #   anything the repository's own checks fail (localChecks in .claude/agents-assemble.json, default
 #     .claude/check-task.local.sh): a bash file sourced after the generic checks, with pass/fail/warn, added_in,
 #     the changed and new_files arrays and high_paths at hand (see templates/check-task.local.sh)
@@ -58,6 +59,7 @@
 #                    prints a NOTE line, and /do-this must never set it.
 
 set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 slug="${1:-}"
 step="${2:-}"
@@ -446,6 +448,19 @@ for p in "${new_files[@]}"; do
     *) [ "$claude_changed" -eq 1 ] || warn DOC-CLAUDE "new top-level file $p with no CLAUDE.md change (§ Layout)" ;;
   esac
 done
+# ---- code structure ----------------------------------------------------------------------------
+if [ "${AA_CODE_STRUCTURE:-}" = 1 ]; then
+  structure="$(node "$here/../structure/check.mjs" --changed "${changed[@]}" 2>&1)"; structure_status=$?
+  while IFS= read -r l; do
+    case "$l" in FAIL\ *) fail STRUCTURE "${l#FAIL }" ;; WARN\ *) warn STRUCTURE "${l#WARN }" ;; esac
+  done <<< "$structure"
+  if [ "$structure_status" -eq 0 ]; then
+    pass STRUCTURE "new files and imports follow docs/code-structure.md"
+  elif ! grep -q '^FAIL ' <<< "$structure"; then
+    fail STRUCTURE "the check could not run: $(head -c 300 <<< "$structure" | tr '\n' ' ')"
+  fi
+fi
+
 # ---- the repository's own checks ---------------------------------------------------------------
 # A bash file the consuming repository owns (localChecks in .claude/agents-assemble.json). It runs in this shell after the
 # generic checks: pass/fail/warn, added_in, in_changed, is_code, is_test, the changed and new_files arrays, $tmp, $slug and
