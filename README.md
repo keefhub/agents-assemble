@@ -446,7 +446,7 @@ done you get one pull request with:
 | `/user-story-creator` | Turns a rough request into user stories with acceptance criteria |
 | `/design-taste-frontend` | Designs new UI that does not look templated |
 | `/redesign-existing-projects` | Upgrades existing UI without breaking it |
-| `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of tokens, components, flows and words |
+| `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of components, flows and words; asks you for the colour scheme in a new project |
 
 ### Agents
 

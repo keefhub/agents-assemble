@@ -4,42 +4,34 @@ Every colour, size and state is a token. Components read tokens and never hold r
 
 ## Colour roles
 
-In an existing repo, map the repo's own colours onto these roles and keep them. Add only the roles it lacks (usually the three status colours). In a new repo, use the defaults below: a warm, quiet palette that keeps colour for meaning.
+In an existing repo, map the repo's own colours onto these roles and keep them. Add only the roles it lacks (usually the three status colours). In a new repo there are no default colours: ask the user and agree on a scheme first ([colour-scheme.md](colour-scheme.md)), then give every role below a light and a dark value from it. Whatever the scheme, keep surfaces quiet and colour for meaning.
 
-| Role | Token | Light | Dark | Used for |
-| --- | --- | --- | --- | --- |
-| Page | `--background` | `#faf8f6` | `#0f0f1a` | page behind everything |
-| Page, alternate | `--background-alt` | `#f3efeb` | `#151528` | lane tints, strips |
-| Card | `--surface` | `#ffffff` | `#1a1a2e` | cards, windows |
-| Field | `--surface-alt` | `#f9f7f5` | `#1f1f35` | inputs, secondary buttons |
-| Raised | `--surface-elevated` | `#ffffff` | `#222240` | menus, popovers |
-| Ink | `--foreground` | `#2d2d2d` | `#e4e4ec` | body text, primary button fill |
-| Ink, soft | `--foreground-soft` | `#4a4a4a` | `#c8c8d4` | secondary text |
-| Muted | `--muted` | `#6b6b6b` | `#9e9eb0` | meta lines, help, quiet buttons |
-| Muted, soft | `--muted-soft` | `#9a9a9a` | `#707088` | placeholders, disabled (never for text that must be read) |
-| Marker | `--accent-primary` | `#7eb8da` | `#6498c7` | chosen marker, focus ring, Medium priority dot. Never as a fill behind white text: it fails contrast |
-| Border | `--border` | `rgba(0,0,0,.06)` | `rgba(255,255,255,.06)` | quiet dividers, add-row dash |
-| Border, strong | `--border-strong` | `rgba(0,0,0,.10)` | `rgba(255,255,255,.10)` | cards, fields |
-| Danger | `--status-danger` | `#b42318` | `#ff9b92` | Overdue, failed, every error, Urgent |
-| Warning | `--status-warning` | `#b54708` | `#fdb022` | Due today, due soon, coming up, High |
-| Success | `--status-success` | `#067647` | `#75e0a7` | In progress, active |
-| Tag 1–8 | `--tag-1` … `--tag-8` | pastel set | deep set | user-chosen tag colours (with the tag's name always shown) |
+| Role | Token | Used for |
+| --- | --- | --- |
+| Page | `--background` | page behind everything |
+| Page, alternate | `--background-alt` | lane tints, strips |
+| Card | `--surface` | cards, windows |
+| Field | `--surface-alt` | inputs, secondary buttons |
+| Raised | `--surface-elevated` | menus, popovers |
+| Ink | `--foreground` | body text, primary button fill |
+| Ink, soft | `--foreground-soft` | secondary text |
+| Muted | `--muted` | meta lines, help, quiet buttons |
+| Muted, soft | `--muted-soft` | placeholders, disabled (never for text that must be read) |
+| Marker | `--accent-primary` | chosen marker, focus ring, Medium priority dot. Never a fill behind text unless that pair is measured at 4.5 : 1 |
+| Border | `--border` | quiet dividers, add-row dash |
+| Border, strong | `--border-strong` | cards, fields |
+| Danger | `--status-danger` | Overdue, failed, every error, Urgent |
+| Warning | `--status-warning` | Due today, due soon, coming up, High |
+| Success | `--status-success` | In progress, active |
+| Tag 1–8 | `--tag-1` … `--tag-8` | user-chosen tag colours (with the tag's name always shown) |
 
 Shadows: `--shadow-sm` (`0 1px 2px` at 4% / 20%), `--shadow-md` (`0 4px 16px` at 6% / 30%), `--shadow-lg` (`0 12px 40px` at 8% / 40%). A card has no shadow at rest; it gains `--shadow-md` on hover only.
 
-Measured contrast of the defaults (WCAG ratio; every pair passes 4.5 : 1):
-
-| Text | on card, light | on page, light | on lane tint, light | on card, dark | on page, dark | on lane tint, dark |
-| --- | --- | --- | --- | --- | --- | --- |
-| danger | 6.57 | 6.21 | 5.75 | 8.41 | 9.38 | 8.85 |
-| warning | 5.43 | 5.12 | 4.74 | 9.27 | 10.34 | 9.75 |
-| success | 5.69 | 5.37 | 4.97 | 10.54 | 11.76 | 11.09 |
-| muted | 5.33 | 5.03 | 4.66 | 6.47 | 7.22 | 6.81 |
-| error text on its 8% tint | 5.75 | | | 7.33 | | |
+Contrast every scheme must reach, and how to check it: [colour-scheme.md](colour-scheme.md) § The bar.
 
 **The status colours are the only new colours this system needs.** Each reaches 4.5 : 1 or more on `--surface` and `--background` in its theme. If you change the surface colours, recheck all three and darken (light theme) or lighten (dark theme) until they pass.
 
-**Primary buttons are ink** (`--foreground` fill, `--background` text), not the accent, because white on a light accent fails contrast. If a brand needs coloured buttons, pick an accent dark enough for 4.5 : 1 with white text first.
+**Primary buttons are ink** (`--foreground` fill, `--background` text), not the accent, because white on a light accent fails contrast. If the chosen scheme calls for coloured buttons, pick a fill that reaches 4.5 : 1 with its text first.
 
 ## Type scale
 

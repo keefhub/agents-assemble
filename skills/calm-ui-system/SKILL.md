@@ -1,18 +1,19 @@
 ---
 name: calm-ui-system
-description: Build or bring up to standard a calm, consistent app interface (admin panels, dashboards, internal tools, any signed-in product UI) from one fixed set of design rules, tokens, components, flows and words. In a NEW repository it creates every reusable component from scratch and wires the UX flows. In an EXISTING repository it first audits what is already there, then fills only the gaps, reusing and extending the repo's own components and palette, and never recreates or restyles what already meets the standard. Use when asked to set up a UI kit or design system, make an app's interface consistent, add the standard components to a project, or check a project's UI against these rules. Not for marketing or landing pages (use a visual design skill for those).
+description: Build or bring up to standard a calm, consistent app interface (admin panels, dashboards, internal tools, any signed-in product UI) from one fixed set of design rules, components, flows and words. In a NEW repository it asks the user what colour scheme they want, proposes schemes to choose from, then creates every reusable component from scratch and wires the UX flows. In an EXISTING repository it first audits what is already there, then fills only the gaps, reusing and extending the repo's own components and palette, and never recreates or restyles what already meets the standard. Use when asked to set up a UI kit or design system, make an app's interface consistent, add the standard components to a project, or check a project's UI against these rules. Not for marketing or landing pages (use a visual design skill for those).
 ---
 
 # Calm UI system
 
 One set of rules for app interfaces that are easy to read and calm to use, at a desk and on a phone, in light and dark. It came out of a real admin-panel redesign, and every rule here was built and tested there.
 
-The system has five parts. Read the reference file for a part before you build or audit it:
+The rules, components, flows and words are fixed. The colours are not: in a new repo the user chooses them. Read the reference file for a part before you build or audit it:
 
 | Part | File | What it settles |
 | --- | --- | --- |
 | Design rules | this file, § The six rules | why every other choice is made |
-| Tokens | [references/tokens.md](references/tokens.md) | colours (with three status colours), type scale, weights, radii, spacing, states |
+| Colour scheme | [references/colour-scheme.md](references/colour-scheme.md) | asking the user, proposing schemes, disagreeing with a poor choice, the contrast bar |
+| Tokens | [references/tokens.md](references/tokens.md) | colour roles (with three status colours), type scale, weights, radii, spacing, states |
 | Components | [references/components.md](references/components.md) | the 14 reusable parts and what each must do |
 | Flows | [references/ux-flows.md](references/ux-flows.md) | create and edit in a window, unsaved changes, failed save, delete, phone behaviour |
 | Words | [references/wording.md](references/wording.md) | Add, Save, Delete vs Remove, full stops, error sentences |
@@ -57,7 +58,8 @@ The templates are React + TypeScript + plain CSS. In another stack, keep each co
 
 Build the whole system once, in this order, so each layer uses the one before it:
 
-1. **Tokens.** Add the light and dark token blocks, the type scale, weights and the interaction layer from [references/tokens.md](references/tokens.md) to the global stylesheet (`templates/tokens.css`). Add the inline theme script so the theme is set before paint.
+0. **Colour scheme.** Ask the user what they want, propose three schemes from their answers and wait for their choice ([references/colour-scheme.md](references/colour-scheme.md)). There is no default palette. Do not agree with a choice that does not hold up: say so, say why and offer a better one. Write no colour before a scheme is settled.
+1. **Tokens.** Fill the colour roles from the chosen scheme. Add the light and dark token blocks, the type scale, weights and the interaction layer from [references/tokens.md](references/tokens.md) to the global stylesheet (`templates/tokens.css`). Add the inline theme script so the theme is set before paint.
 2. **Primitives.** Button (four kinds), StatusLabel, CountPill, ErrorMessage and Notice, Field (label, input, help, error), Chip.
 3. **Containers.** Card, EmptyState, PageHeader, TopBar with the one primary action, SideMenu and BottomBar for phones, SegmentedControl.
 4. **The window.** FormWindow on a Dialog shell: a centred window on a desktop, a bottom sheet under 640 px, with the unsaved-changes guard and ConfirmDialog ([references/ux-flows.md](references/ux-flows.md)).
@@ -66,7 +68,7 @@ Build the whole system once, in this order, so each layer uses the one before it
 7. **One worked screen.** Build one real screen end to end with these parts (for example a list with add, edit and delete) to prove the flow, then use it as the pattern for the rest.
 8. **Check.** Run § Verify.
 
-Write one short `docs/ui-system.md` (or the repo's equivalent) that lists the components, where they live and the six rules, so later work reuses them instead of making new ones.
+Write one short `docs/ui-system.md` (or the repo's equivalent) that lists the chosen colour scheme, the components, where they live and the six rules, so later work reuses them instead of making new ones.
 
 ## Existing repository
 
@@ -81,7 +83,7 @@ Follow [references/audit-checklist.md](references/audit-checklist.md). For each 
 - **Missing:** nothing in the repo does this job. Plan a new component, styled with the repo's own tokens and conventions.
 - **Not needed:** the product has no use for it (no charts, no boards). Skip it.
 
-Also map the repo's own tokens onto the system's roles (background, surface, ink, muted, border, accent). Keep the repo's palette and fonts. Add only what is missing, usually the three status colours and the type scale.
+Also map the repo's own tokens onto the system's roles (background, surface, ink, muted, border, accent). Keep the repo's palette and fonts. Add only what is missing, usually the three status colours and the type scale. If the repo has no palette to keep, or the user wants new colours, settle a scheme with them first ([references/colour-scheme.md](references/colour-scheme.md)), and judge any colour they ask for the same way.
 
 Write the inventory as a table in your reply (or in `docs/ui-audit.md` if the user wants a file) before changing anything: component, status, where it lives, the gap, the planned change.
 
@@ -104,7 +106,7 @@ Run whatever the repo has: typecheck, lint, build, and the tests for the screens
 
 - each changed screen at about 1440 px and at 375 px, in light and dark;
 - no sideways scroll at 375 px (`document.documentElement.scrollWidth <= innerWidth`);
-- every status pair and the error style at 4.5 : 1 or more (compute from the token values, or measure);
+- every pair in [references/colour-scheme.md](references/colour-scheme.md) § The bar (compute from the token values, or measure), and no `CHOOSE` left in the stylesheet;
 - keyboard: Tab reaches every control, focus is visible, a window keeps focus inside and returns it on close, Escape asks before discarding typed text;
 - a press on the scrim of a form window with typed text leaves the window and the text in place;
 - a failed save keeps the window open with the text and shows one error message.
