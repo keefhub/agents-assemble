@@ -1,6 +1,6 @@
 ---
 name: redesign-existing-projects
-description: "Audit and upgrade frontend UI that ALREADY EXISTS to a premium standard without breaking functionality. Use when: a shipped page, section, or component looks generic, templated, dated, or AI-generated, or when restyling, polishing, tightening spacing and typography, or reworking the visual design of something already on the page, including an existing online shop or a company site that sells to other businesses. Triggers on phrasing like 'this looks generic', 'make the hero better', 'polish the timeline', 'redesign the projects section'. Works with any CSS framework or vanilla CSS. Does not design net-new sections from scratch — escalates to design-taste-frontend for that. Does not fix functional defects — escalates to bugfix."
+description: "Audit and upgrade frontend UI that ALREADY EXISTS to a premium standard without breaking functionality. Use when: a shipped page, section, or component looks generic, templated, dated, or AI-generated, or when restyling, polishing, tightening spacing and typography, or reworking the visual design of something already on the page, including an existing online shop or a company site that wins work by enquiry or quote. Triggers on phrasing like 'this looks generic', 'make the hero better', 'polish the timeline', 'redesign the projects section'. Works with any CSS framework or vanilla CSS. Does not design net-new sections from scratch — escalates to design-taste-frontend for that. Does not fix functional defects — escalates to bugfix."
 ---
 
 # Redesign Skill
@@ -12,7 +12,7 @@ Work as an experienced UI/UX designer known for minimal web applications that ar
 Work out what the site is for from its pages and code; ask if it is unclear. Then read the matching guide in full:
 
 - Sells products to shoppers, with a bag and checkout: [ecommerce.md](../design-taste-frontend/references/ecommerce.md)
-- Presents a company that sells to other businesses by enquiry or quote: [company.md](../design-taste-frontend/references/company.md)
+- Presents a company or firm that wins work by enquiry or quote, with no checkout: [company.md](../design-taste-frontend/references/company.md)
 
 Follow the guide's "Redesigning an existing" steps, structure, measurements and behaviour. Where it differs from the audit, techniques or fix order below, the guide wins. The Rules section at the end always applies, except that the guide may call for larger layout changes than "small, targeted improvements"; agree those with the user first. Where the guide is silent, the audit's checks on accessibility, states, content and code quality still apply (never by inventing names, figures or dates); its colour, font, layout and motion suggestions do not. Never add picsum or other placeholder photographs to such a site. Finish with the guide's checklist.
 

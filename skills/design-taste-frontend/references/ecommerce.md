@@ -31,7 +31,7 @@ If nobody can answer, build a preview, pass nothing invented off as fact, and li
 
 ## Missing and slow pictures
 
-Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
+Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. With nobody to ask, generate none and show placeholder cards. A stand-in must not misrepresent a real product: the owner confirms each one before it goes live, and until then the product keeps its placeholder card. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
 
 Pictures often come from online storage, so on the live site one may be not supplied, loading, slow or failed. In every such case:
 
@@ -83,7 +83,7 @@ In this order, and nothing more:
 2. Name.
 3. Where it is from, or its type, with a plain coloured text flag when needed: New, Limited with the number left, Sold out.
 4. The one line that decides the choice.
-5. Price on the left, a quiet outlined button on the right that says what it adds ("Add 250 g"). If something must be chosen first, it says "Choose size" or the like.
+5. Price on the left, a quiet outlined button on the right that says what it adds ("Add 250 g"). If something must be chosen first, it says "Choose size" or the like. For goods sold by weight or measure, show the price per unit and the price of the amount the button adds; if the final weight can differ, say the total is an estimate.
 
 Photograph and text together are one button that opens the product. Specifications belong in the product view, never in the list. A sold-out item stays in the list, shows when it returns, and offers "Email me".
 
@@ -139,7 +139,7 @@ The approved example, a coffee roaster, used page `#f4eee5`, band `#eae0d2`, tex
 
 1. Open the shop and take screenshots at 1360 and 375 px: list, product, bag. Buy something as far as a test order allows.
 2. Compare each part with this file. Judge first: are photographs large and consistent, can a visitor choose from the list alone, how many steps to the bag?
-3. Keep the products, prices, addresses (URLs), checkout, tracking and the brand's name, logo, colours and typefaces. If a colour or typeface makes the shop harder to use, say why and persuade, as in step 3 of colour-scheme.md. Changing any of these needs the user's yes. With nobody to ask, change none of them; only a colour or typeface that fails may be previewed in the nearest version that works, marked as not agreed.
+3. Keep the products, prices, addresses (URLs), checkout, tracking and the brand's name, logo, colours and typefaces. If a colour or typeface makes the shop harder to use, say why and persuade, as in step 3 of colour-scheme.md. Nothing in this list changes on the live site without the user's yes. If the user says no, or nobody can answer, keep the rest as it is, but never build new work in a colour or typeface that fails: preview the nearest version that works, marked as not agreed.
 4. Keep the existing photographs and show them whole. Tell the owner which are weak or missing, and ask before replacing or retouching any.
 5. Change in this order: photographs, product item, product view and bag, opening, then the rest.
 6. Show before and after on a phone and a desktop, then run the checks below.

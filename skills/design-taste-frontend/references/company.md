@@ -1,6 +1,6 @@
 # Company site
 
-How to design or redesign a site for a company that sells to other businesses: a supplier, trader, manufacturer or service firm. The visitor sends an enquiry or asks for a quote; there is no checkout. It records the structure, measurements and behaviour of a design the owner approved. Reuse those. Choose the colours, typefaces and words again for each new company.
+How to design or redesign a site for a company that wins work by enquiry or quote: a supplier, trader, manufacturer or service firm, mostly selling to other businesses. The visitor sends an enquiry or asks for a quote; there is no checkout. It records the structure, measurements and behaviour of a design the owner approved. Reuse those. Choose the colours, typefaces and words again for each new company.
 
 The measurements are a starting point, so that a new site still resembles the approved one. Where a measurement conflicts with what a rule says must be true, the rule wins.
 
@@ -71,7 +71,7 @@ Leave out: slogans, mission statements, logo walls, big-number tiles, icon rows,
 
 ## The table
 
-Show only true entries. With too few for a table, show them as plain entries; with none, or where the work is confidential, leave the section out. The page is still useful without it: what the company does, how it works, who to reach and the first control. Never publish anything that could identify a client without their agreement.
+Show only true entries; a preview may use samples, each marked on the page as invented and listed in the report. With too few for a table, show them as plain entries; with none, or where the work is confidential, leave the section out. The page is still useful without it: what the company does, how it works, who to reach and the first control. Never publish anything that could identify a client without their agreement.
 
 - First column is what the buyer knows the row by. For goods, the identifier in a monospaced face so 0 and O differ, with the maker below it. For work done, its name with the place and kind below it.
 - For work done, the other columns are the facts this buyer compares, such as value with size, time taken, and finish date with whether it was on time. Say how late the late ones were and why: it makes the rest believable.
@@ -113,7 +113,7 @@ Show only true entries. With too few for a table, show them as plain entries; wi
 
 ## Missing and slow pictures
 
-Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
+Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. With nobody to ask, generate none and show placeholder cards. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
 
 Pictures often come from online storage, so on the live site one may be not supplied, loading, slow or failed. In every such case:
 
@@ -131,7 +131,7 @@ For a new site, agree the colours with the user as in [colour-scheme.md](../../c
 - action: one deep, specific colour with white text at 4.5:1 or better. Avoid the bright default tech blue;
 - a warning colour used only for warnings, and a separate red for form errors. Keep the action colour clear of both.
 
-Type: one sans with an engineered or otherwise fitting character for everything, and a monospaced face for identifiers only. Choose both for the company and say why.
+Type: one face whose character fits the company, for everything, and a monospaced face only where there are identifiers. Choose for the company and say why.
 
 The approved example, an electronics parts trader, used white, `#eef0f2`, text `#121a23` and action `#10416b` (from the blue component reels) with Archivo and JetBrains Mono. A building contractor used white, `#f0efec`, text `#1e2528` and action `#1f5040` (from green cladding) with Overpass and IBM Plex Mono. Do not reuse those values for another company.
 
@@ -139,7 +139,7 @@ The approved example, an electronics parts trader, used white, `#eef0f2`, text `
 
 1. Open the site and take screenshots at 1360 and 375 px. Do the visitor's job: find an item and send a test enquiry if that is safe.
 2. Compare each part with this file. Judge first: how much stands between the visitor and starting, is the proof specific, how many fields before an answer?
-3. Keep addresses (URLs), legal text, certificates, form destinations, tracking and the brand's name, logo, colours and typefaces. If a colour or typeface makes the site harder to use, say why and persuade, as in step 3 of colour-scheme.md. Changing any of these needs the user's yes. With nobody to ask, change none of them; only a colour or typeface that fails may be previewed in the nearest version that works, marked as not agreed.
+3. Keep addresses (URLs), legal text, certificates, form destinations, tracking and the brand's name, logo, colours and typefaces. If a colour or typeface makes the site harder to use, say why and persuade, as in step 3 of colour-scheme.md. Nothing in this list changes on the live site without the user's yes. If the user says no, or nobody can answer, keep the rest as it is, but never build new work in a colour or typeface that fails: preview the nearest version that works, marked as not agreed.
 4. Keep the existing photographs and show them whole. Tell the owner which are weak or missing, and ask before replacing or retouching any.
 5. Change in this order: first control, enquiry panel, goods or services list, proof, photographs, then the rest.
 6. Show before and after on a phone and a desktop, then run the checks below.
@@ -148,7 +148,7 @@ The approved example, an electronics parts trader, used white, `#eef0f2`, text `
 
 - [ ] The first screen, shrunk to a thumbnail 300 px wide, is plainly this kind of company and not a shop or a software start-up.
 - [ ] The first control is visible without scrolling on a phone, tablet and desktop, and after at most one swipe on a phone held sideways.
-- [ ] Every claim and list entry was supplied by the user, with a number, date, name or document where one exists.
+- [ ] Every claim and list entry was supplied by the user, with a number, date, name or document where one exists, or is marked on the page as invented and listed in the report.
 - [ ] The enquiry works from the first control, the header and, where there is a table, a row and an unknown item; each thing the company wants from a visitor can be started from the first phone screen.
 - [ ] Every photograph shows its subject whole on a phone, tablet, desktop and sideways phone.
 - [ ] With a picture missing, slow and failed, a card holds its place and nothing jumps.

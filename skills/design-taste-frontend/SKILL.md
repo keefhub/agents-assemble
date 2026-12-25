@@ -1,6 +1,6 @@
 ---
 name: design-taste-frontend
-description: "Design and build NEW frontend UI from a blank slate so it does not look templated or AI-generated. Use when: adding a section, page, or component that does not exist yet, building a landing or marketing page, building an online shop or a company site that sells to other businesses, laying out a new blog or portfolio surface, or picking a design direction, type scale, or palette for new work. Triggers on phrasing like 'add a testimonials section', 'build a contact page', 'design a layout for X'. Does not audit or rework UI that already ships — escalates to redesign-existing-projects for that. Not for dashboards, admin data tables, or multi-step app UI."
+description: "Design and build NEW frontend UI from a blank slate so it does not look templated or AI-generated. Use when: adding a section, page, or component that does not exist yet, building a landing or marketing page, building an online shop or a company site that wins work by enquiry or quote, laying out a new blog or portfolio surface, or picking a design direction, type scale, or palette for new work. Triggers on phrasing like 'add a testimonials section', 'build a contact page', 'design a layout for X'. Does not audit or rework UI that already ships — escalates to redesign-existing-projects for that. Not for dashboards, admin data tables, or multi-step app UI."
 ---
 
 # tasteskill: Anti-Slop Frontend Skill
@@ -19,7 +19,7 @@ Find out what the site is for before anything else. If the user has not said and
 | The site | Guide |
 |---|---|
 | Sells products to shoppers, with a bag and checkout | [references/ecommerce.md](references/ecommerce.md) |
-| Presents a company that sells to other businesses by enquiry or quote | [references/company.md](references/company.md) |
+| Presents a company or firm that wins work by enquiry or quote, with no checkout | [references/company.md](references/company.md) |
 
 Follow the guide. On a site it covers:
 
