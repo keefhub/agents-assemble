@@ -2,6 +2,8 @@
 
 This skill has no default palette. In a new repo the colours come from the user: ask, propose, agree on one, then build. Do this before writing any colour token or component.
 
+**Websites** (reached from the shop or company guide) follow steps 1 to 3 with these differences. Name and show only the colours the site uses: the guide's page, band or pale neutral, text, action and error or warning colours stand in for this file's page, card, ink, accent and status colours. Add a dark version only if the user wants one. Check § The bar for the pairs the site has.
+
 ## 1. Ask
 
 Ask in one round, in plain words. Skip anything the user has already answered.
@@ -11,7 +13,7 @@ Ask in one round, in plain words. Skip anything the user has already answered.
 - Who uses it, and where (long days at a desk, outdoors on a phone, a dark room)?
 - Any colours to avoid, or an app whose colours you like?
 
-"You choose" is an answer to the first question, not to the choice in step 2: propose schemes from what the product is and who uses it, and let the user pick. If nobody can answer (an unattended run), do not pick a palette. Build nothing that needs colour and report the scheme as an open question.
+"You choose" is an answer to the first question, not to the choice in step 2: propose schemes from what the product is and who uses it, and let the user pick. If nobody can answer (an unattended run), agree nothing. For an app, do not pick a palette: build nothing that needs colour and report the scheme as an open question. For a website, build a preview in the scheme you would recommend, say on the page and in the report that the colours are not agreed, and treat nothing as final until someone chooses.
 
 ## 2. Propose
 
@@ -32,7 +34,7 @@ Do not agree with a choice because the user made it. Check every choice, includi
 | --- | --- |
 | Meets the bar and fits their needs | Accept it and go on. Do not invent an objection |
 | Fails the bar (unreadable text, a status told by colour alone) | Do not agree and do not build it, even if the user insists. Give the measured reason and the nearest version that passes |
-| Meets the bar but works against their own goal or the six rules (a neon page for all-day reading, a red accent that looks like an error) | Do not agree and do not build it, even if the user insists. Say why it hurts the people using the app, and persuade them towards a version that works |
+| Meets the bar but works against their own goal or the design rules in use (a neon page for all-day reading, a red accent that looks like an error) | Do not agree and do not build it, even if the user insists. Say why it hurts the people using it, and persuade them towards a version that works |
 
 When you disagree:
 
@@ -49,7 +51,7 @@ Persuade, do not just refuse. Each time the user pushes back:
 
 Persuade with true reasons only: no invented figures, studies or risks, and no pressure. Object only to a UX problem you can name; a colour you merely would not have picked is the user's to choose.
 
-If you still do not agree, leave the colours unset (`CHOOSE`), carry on with work that needs no colour, and report the scheme as open with the alternatives on offer. Never build the poor scheme to end the discussion.
+If you still do not agree, leave the colours unset (`CHOOSE`), carry on with work that needs no colour, and report the scheme as open with the alternatives on offer. A website may show its preview in the recommended scheme, marked as not agreed. Never build the poor scheme to end the discussion.
 
 Example: "I don't agree with pale yellow (`#fff3a0`) text on white. It measures 1.13 : 1 and text needs 4.5 : 1, so people could not read it. Yellow can still lead: use it as the chosen marker on a dark page, with near-white text."
 
