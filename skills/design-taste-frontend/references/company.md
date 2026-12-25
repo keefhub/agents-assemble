@@ -95,13 +95,14 @@ Leave out: slogans, mission statements, logo walls, big-number tiles, icon rows,
 - Say when an answer comes. Show errors beside the field in plain words and move to the first one.
 - On success repeat what was sent and give a phone number. Never claim it was sent when it was not: a preview without a server says so and offers the details as an email.
 
-**Always.** Panels keep keyboard focus inside, close on Escape and return focus to where it was. Touch targets are at least 44 px on a phone. Only direct responses move, for 200 ms or less, and not when reduced motion is set. Phone numbers and emails are links.
+**Always.** Panels keep keyboard focus inside, close on Escape and return focus to where it was at once, in the same step that closes them, not after a delay or a later event. Touch targets are at least 44 px on a phone. Only direct responses move, for 200 ms or less, and not when reduced motion is set. Phone numbers and emails are links.
 
 ## Photographs
 
 - One wide opening picture of the real place of work or stock (about 21:9), eye level, daylight, no people posing.
 - One picture of the work being done with care: hands, tools, inspection.
 - Categories as one set: same background, angle and light, landscape 3:2.
+- On a phone, show every photograph's subject whole. Let the picture get smaller instead of cutting it, and do not crop by screen height: phone browsers and apps leave less height than the phone's screen size.
 - Never crop, cover or blur a picture in order to remove an image tool's mark. A crop the layout needs is fine even if it loses one. Whenever pictures are generated, say so in the footer. Check that generated goods look right to an expert.
 - Set `width`, `height` and real `alt` text on all; lazy-load everything below the first screen.
 

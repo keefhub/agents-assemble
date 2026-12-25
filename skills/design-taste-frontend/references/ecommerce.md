@@ -25,7 +25,7 @@ Find these out from the code, the existing site or the user. Ask for what is mis
 - Product names on generated packaging must match the product list. Check each one.
 - Never crop, cover or blur a picture in order to remove an image tool's mark. A crop the layout needs is fine even if it loses one. Whenever pictures are generated, say so in the footer.
 - Never crop a product photograph, in the list, the product view or the bag, at any screen size. Only the opening photograph may be cropped, and on a phone no product in it may be cut. Phone browsers and apps leave less height than the phone's screen size, so do not crop by screen height.
-- Keep the whole product inside the frame with space at the edges, so it survives cropping.
+- Photograph the whole product inside the frame, with a little space at every edge.
 - Export at about 1200 px wide for products and 2800 px for the opening. Set `width`, `height` and real `alt` text on all; lazy-load everything below the first screen.
 
 ## Page order
@@ -103,7 +103,7 @@ Photograph and text together are one button that opens the product. Specificatio
 
 **Bag.** A 440 px panel from the right; full screen on a phone. Each line has a small photograph, name, chosen options, line total, quantity and Remove. Goods, delivery and total stay at the bottom with one full-width checkout button. Say how much more gives free delivery. Never allow more than the stock left, and say why the button stopped.
 
-**Always.** Panels keep keyboard focus inside, close on Escape and return focus to where it was. Touch targets are at least 44 px on a phone. Only panels and direct responses move, for 200 ms or less, and not when reduced motion is set. Never claim an email or order was sent when it was not.
+**Always.** Panels keep keyboard focus inside, close on Escape and return focus to where it was at once, in the same step that closes them, not after a delay or a later event. Touch targets are at least 44 px on a phone. Only panels and direct responses move, for 200 ms or less, and not when reduced motion is set. Never claim an email or order was sent when it was not.
 
 ## Colour and type
 
@@ -112,7 +112,8 @@ Agree the colours with the user as in [colour-scheme.md](../../calm-ui-system/re
 - page: a light tint of the photographs' background;
 - band: the same colour, a little deeper;
 - text: the darkest colour in the pictures, not pure black;
-- action: one strong colour from the product, darkened until white text on it reaches 4.5:1. Use it for main buttons, links and flags only.
+- action: one strong colour from the product, darkened until white text on it reaches 4.5:1. Use it for main buttons, links and flags only;
+- form errors: a separate red, always with words beside the field. If the action colour is itself a red or close to one, make the two easy to tell apart.
 
 Type: one face with character for the name, headings and product names, and one plain readable sans for the rest. Choose both for the brand and say why.
 
