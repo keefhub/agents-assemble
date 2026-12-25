@@ -13,7 +13,7 @@ Ask in one round, in plain words. Skip anything the user has already answered.
 - Who uses it, and where (long days at a desk, outdoors on a phone, a dark room)?
 - Any colours to avoid, or an app whose colours you like?
 
-"You choose" is an answer to the first question, not to the choice in step 2: propose schemes from what the product is and who uses it, and let the user pick. If nobody can answer (an unattended run), agree nothing. For an app, do not pick a palette: build nothing that needs colour and report the scheme as an open question. For a website, build a preview in the scheme you would recommend, say on the page and in the report that the colours are not agreed, and treat nothing as final until someone chooses.
+"You choose" is an answer to the first question, not to the choice in step 2: propose schemes from what the product is and who uses it, and let the user pick. If nobody can answer (an unattended run), agree nothing. For an app, do not pick a palette: build nothing that needs colour and report the scheme as an open question. For a website, build a preview in the scheme you would recommend, say in the report and in plain view on the first screen that the colours are not agreed, and treat nothing as final until someone chooses.
 
 ## 2. Propose
 

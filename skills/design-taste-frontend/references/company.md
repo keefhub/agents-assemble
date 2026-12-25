@@ -38,10 +38,10 @@ Keep it to one bar. Do not show the services here as a block of buttons: they al
 | --- | --- | --- |
 | 1 | Header | Name with its legal form, 4 to 5 links, phone number with opening hours, one filled button. Stays at the top on desktop |
 | 2 | Opening | Plain heading saying what the company does, the first control beside it, one wide photograph below |
-| 3 | Proof line | One line of plain text with the two or three facts this buyer checks first, such as certificates, on-time record or founding year, and a link to the details. Leave it out if there are none |
+| 3 | Proof line | One line of plain text with the two or three facts this buyer checks first, such as certificates, on-time record or founding year, and a link to the details. Each fact shows once: on the opening's card while there is no picture, in this line otherwise. Leave it out if there are none |
 | 4 | What we do or sell | The company's real categories (about six), each with a name, one line on the work or goods, and a photograph. If one lacks its photograph, it gets a placeholder card. If the work cannot be photographed at all, such as legal advice, design the whole set without pictures |
 | 5 | The goods, or finished work | A real table, filtered by the categories above. Goods for a supplier; finished projects or cases for a service firm. See § The table |
-| 6 | How we work | Inspection, quality or method, with a large photograph and short named steps. Any certificates, insurance and safety record go here |
+| 6 | How we work | Inspection, quality or method, with a large photograph and short named steps, using only what the company has told you. If no photograph of the work is planned, design the section without one. Any certificates, insurance and safety record go here |
 | 7 | Second audience | One band for the other visitor, such as someone selling stock or applying to supply. Optional |
 | 8 | About and contact | Four or five sentences, addresses, and named people with role, direct line and email, as far as the company allows |
 | 9 | Footer | Registration and tax numbers, compliance statements, terms, privacy |
@@ -64,14 +64,14 @@ Leave out: slogans, mission statements, logo walls, big-number tiles, icon rows,
 
 - From 640 to 1080 px, use the desktop order in one column, a two-row header that does not stay fixed, and table rows as records, two across.
 - On a small phone, a tablet, a desktop and a phone held sideways, a visitor can easily start the task and finish it. The header stays short and nothing fixed to the screen edge gets in the way.
-- The proof line shows on the first desktop screen at 1360 × 900. No photograph is cut off to achieve it; tighten the space above it.
+- The proof line shows on the first desktop screen at 1360 × 900. No photograph is cut off to achieve it; tighten the space above it. If both still cannot fit, the whole photograph wins.
 - Alternate section grounds: white, a pale neutral for the table, one dark section for quality, then white. One dark section, not more; it marks the part that earns trust.
 - Text sits beside or above photographs, not over them.
 - This page may be denser than a shop. Keep tight space inside a group and wide space between groups.
 
 ## The table
 
-Show only true entries; a preview may use samples, each marked on the page as invented and listed in the report. With too few for a table, show them as plain entries; with none, or where the work is confidential, leave the section out. The page is still useful without it: what the company does, how it works, who to reach and the first control. Never publish anything that could identify a client without their agreement.
+Show only true entries; a preview with no real list uses samples, each marked on the page as invented and listed in the report. On the live site, with too few for a table, show them as plain entries; with none, or where the work is confidential, leave the section out. The page is still useful without it: what the company does, how it works, who to reach and the first control. Never publish anything that could identify a client without their agreement.
 
 - First column is what the buyer knows the row by. For goods, the identifier in a monospaced face so 0 and O differ, with the maker below it. For work done, its name with the place and kind below it.
 - For work done, the other columns are the facts this buyer compares, such as value with size, time taken, and finish date with whether it was on time. Say how late the late ones were and why: it makes the rest believable.
@@ -119,12 +119,15 @@ Pictures often come from online storage, so on the live site one may be not supp
 
 - A placeholder card holds its place: never an empty space, a broken-image icon, or a random or stock picture.
 - The card fills the picture's space exactly, so nothing moves when the picture arrives and replaces it.
-- It is a proper designed card, not a bare grey box: quiet, in the site's colours and type, the same across a list, and it names the subject. It does not pretend to be a picture: no drawing or icon standing in for one.
+- It is a proper designed card in the site's own colours and type, the same across a list. It looks finished at whatever size it is: what is on it is composed to fill the space, never a small label in a blank panel. It does not pretend to be a picture: no drawing or icon standing in for one.
+- Read alone, it says what the item is: it names it, even when the name also stands beside it, and where there is room adds a useful fact, such as sizes held, use or how to order. In a small space, such as a bag line, the name or a plain card is enough. It does not report technical trouble ("failed to load").
+- If the opening picture does not exist yet, its card carries the facts this buyer checks first, such as what is in stock, how fast it leaves and the certificate held. No picture is about to arrive, so it may be shorter than the picture would be. It never leaves a large blank area on the first screen.
+- A picture that has not arrived after a few seconds is treated as missing.
 - The subject can still be opened and enquired about, and a screen reader hears its name once, not twice.
 
 ## Colour and type
 
-For a new site, agree the colours with the user as in [colour-scheme.md](../../calm-ui-system/references/colour-scheme.md) steps 1 to 3, including its rule on poor choices. If nobody can answer, build a preview in the scheme you recommend, and say on the page and in the report that the colours are not agreed. Nothing is final until someone chooses. Offer schemes drawn from the company's goods and premises:
+For a new site, agree the colours with the user as in [colour-scheme.md](../../calm-ui-system/references/colour-scheme.md) steps 1 to 3, including its rule on poor choices. If nobody can answer, build a preview in the scheme you recommend, and say so in the report and in plain view on the first screen, not only in the footer: "Preview: colours not agreed". Nothing is final until someone chooses. Offer schemes drawn from the company's goods and premises:
 
 - page: white, with one pale neutral taken from the pictures;
 - text and the dark section: one near-black with a slight tint;
@@ -151,8 +154,8 @@ The approved example, an electronics parts trader, used white, `#eef0f2`, text `
 - [ ] Every claim and list entry was supplied by the user, with a number, date, name or document where one exists, or is marked on the page as invented and listed in the report.
 - [ ] The enquiry works from the first control, the header and, where there is a table, a row and an unknown item; each thing the company wants from a visitor can be started from the first phone screen.
 - [ ] Every photograph shows its subject whole on a phone, tablet, desktop and sideways phone.
-- [ ] With a picture missing, slow and failed, a card holds its place and nothing jumps.
-- [ ] No sideways scroll at 320 and 375 px; text contrast is at least 4.5:1, on the dark section too.
+- [ ] With a picture missing, slow and failed, a finished-looking card holds its place, nothing jumps and each card says what the item is. Look at the cards at their largest and smallest.
+- [ ] No sideways scroll, and no text cut off or touching its neighbour, at 320 and 375 px; text contrast is at least 4.5:1, on the dark section too.
 - [ ] On desktop no column stands empty beside content; on a phone no list or run of pictures is long without a way to see less or move past it.
 - [ ] With the name covered, it could not be mistaken for another company's site: its photographs, colours and type are its own.
 - [ ] The report lists missing pictures, missing legal text, colours not agreed and anything else still open.

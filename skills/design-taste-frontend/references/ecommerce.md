@@ -31,13 +31,16 @@ If nobody can answer, build a preview, pass nothing invented off as fact, and li
 
 ## Missing and slow pictures
 
-Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. With nobody to ask, generate none and show placeholder cards. A stand-in must not misrepresent a real product: the owner confirms each one before it goes live, and until then the product keeps its placeholder card. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
+Ask for real photographs first. If any are missing, offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. With nobody to ask, generate none and show placeholder cards. A stand-in must not misrepresent a real product: the owner confirms each one before it goes live, and until then the product keeps its placeholder card. Pictures the owner supplied count as confirmed; list any that look wrong for the product. Tell the owner which pictures are missing and which are stand-ins. A page of mostly placeholder cards is reported as unfinished.
 
 Pictures often come from online storage, so on the live site one may be not supplied, loading, slow or failed. In every such case:
 
 - A placeholder card holds its place: never an empty space, a broken-image icon, or a random or stock picture.
 - The card fills the picture's space exactly, so nothing moves when the picture arrives and replaces it.
-- It is a proper designed card, not a bare grey box: quiet, in the site's colours and type, the same across a list, and it names the product or subject. It does not pretend to be a picture: no drawing or icon standing in for one.
+- It is a proper designed card in the site's own colours and type, the same across a list. It looks finished at whatever size it is: what is on it is composed to fill the space, never a small label in a blank panel. It does not pretend to be a picture: no drawing or icon standing in for one.
+- Read alone, it says what the item is: it names it, even when the name also stands beside it, and where there is room adds a useful fact, such as size, material or price. In a small space, such as a bag line, the name or a plain card is enough. It does not report technical trouble ("failed to load").
+- If the opening picture does not exist yet, its card carries what a shopper wants first, such as what is sold, from what price, and when it arrives. No picture is about to arrive, so it may be shorter than the picture would be. It never leaves a large blank area on the first screen.
+- A picture that has not arrived after a few seconds is treated as missing.
 - The product can still be opened and bought, and a screen reader hears its name once, not twice.
 
 ## Page order
@@ -61,7 +64,7 @@ Leave out: three reasons to buy, testimonial carousels, badge rows, countdowns, 
 | Page width and side space | up to 1600 px, 48 px | full, 16 px |
 | Header | one row, 66 px | name and tools, then links on a second row |
 | Opening | full-width photograph, text over its calm side in 36% of the width, heading in three lines at most, left edge in line with the shop's name | photograph framed close on the product, roughly square and full width, text below it |
-| Opening height | natural height; when that hides the products, make it smaller (start from the screen height less 380 px) | about as tall as the screen is wide |
+| Opening height | natural height; when that hides the product list, make it smaller, but never so small that the opening products or the text no longer read well | about as tall as the screen is wide |
 | Opening heading | 28 to 52 px, scaling with the width | 30 px |
 | Section heading | 32 to 34 px | 28 px |
 | Product grid | 3 columns, 52 px between rows, 32 px between columns | 2 columns, 34 px and 12 px |
@@ -123,7 +126,7 @@ Photograph and text together are one button that opens the product. Specificatio
 
 ## Colour and type
 
-For a new shop, agree the colours with the user as in [colour-scheme.md](../../calm-ui-system/references/colour-scheme.md) steps 1 to 3, including its rule on poor choices. If nobody can answer, build a preview in the scheme you recommend, and say on the page and in the report that the colours are not agreed. Nothing is final until someone chooses. Offer schemes sampled from the product photographs, so the pictures sit in the page and do not look pasted on:
+For a new shop, agree the colours with the user as in [colour-scheme.md](../../calm-ui-system/references/colour-scheme.md) steps 1 to 3, including its rule on poor choices. If nobody can answer, build a preview in the scheme you recommend, and say so in the report and in plain view on the first screen, not only in the footer: "Preview: colours not agreed". Nothing is final until someone chooses. A colour the owner asks for leads if it passes; otherwise offer schemes sampled from the product photographs, so the pictures sit in the page and do not look pasted on:
 
 - page: a light tint of the photographs' background;
 - band: the same colour, a little deeper;
@@ -151,10 +154,10 @@ The approved example, a coffee roaster, used page `#f4eee5`, band `#eae0d2`, tex
 - [ ] On a phone, the product is the largest thing in the opening, and the product list follows within one more screen.
 - [ ] Every product shows whole, in the opening, list, view and bag: compare the shown shape with the file's own at 375 × 553, 412 × 839, a tablet, a desktop and a phone held sideways.
 - [ ] At each of those sizes a visitor can find, choose, add and reach checkout; nothing is half hidden behind a fixed bar.
-- [ ] With a picture missing, slow and failed, a card holds its place, nothing jumps and the product can still be bought.
+- [ ] With a picture missing, slow and failed, a finished-looking card holds its place, nothing jumps, each card says what the item is and the product can still be bought. Look at the cards at their largest and smallest.
 - [ ] The photographs look like one set and belong to the page.
 - [ ] A visitor can add an item (without opening it, if nothing must be chosen), and can change or remove it.
 - [ ] Sold out, limited, empty bag and no results have all been seen.
-- [ ] No sideways scroll at 320 and 375 px; text contrast is at least 4.5:1, measured on the photograph too.
+- [ ] No sideways scroll, and no text cut off or touching its neighbour, at 320 and 375 px; text contrast is at least 4.5:1, measured on the photograph too.
 - [ ] With the name covered, it could not be mistaken for another brand's shop: its photographs, colours and type are its own.
 - [ ] The report lists missing pictures, missing legal text, colours not agreed and anything else still open.

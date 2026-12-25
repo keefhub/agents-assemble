@@ -24,7 +24,7 @@ Find out what the site is for before anything else. If the user has not said and
 Follow the guide. On a site it covers:
 
 - Where it differs from a rule below (brief, questions, dials, presets, fonts, colour, dark mode, layout, motion, images), the guide wins. It asks its questions in one round.
-- Where it is silent, these still apply: Section 3 (stack, icons, dependencies), interactive states (4.5), form patterns (4.6), the copy self-audit (4.9), the search engine checks in 11.B, performance and accessibility (6, with dark mode only when the user wants it) and the em-dash ban (9.G). The other rules below do not.
+- Where it is silent, these still apply: Section 3 (stack, icons, dependencies), interactive states (4.5), form patterns (4.6), the copy self-audit (4.9), a title, description and social preview for search engines, performance and accessibility (6, with dark mode only when the user wants it) and the em-dash ban (9.G). The other rules below do not.
 - Never use picsum, stock links or other placeholder photography; the guide says what shows when a picture is missing.
 - A shop's bag and checkout path, and a company's product table and quote form, are in scope, despite Section 13.
 - At the end, run the guide's checklist in place of Section 14.
