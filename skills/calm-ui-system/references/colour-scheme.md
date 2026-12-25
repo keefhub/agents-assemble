@@ -32,14 +32,24 @@ Do not agree with a choice because the user made it. Check every choice, includi
 | --- | --- |
 | Meets the bar and fits their needs | Accept it and go on. Do not invent an objection |
 | Fails the bar (unreadable text, a status told by colour alone) | Do not agree and do not build it, even if the user insists. Give the measured reason and the nearest version that passes |
-| Meets the bar but works against their own goal or the six rules (a neon page for all-day reading, a red accent that looks like an error) | Say plainly that you disagree, why, and what you would do instead. If they still want it after hearing that, build it, and record your objection in the UI doc. Never call it a good choice |
+| Meets the bar but works against their own goal or the six rules (a neon page for all-day reading, a red accent that looks like an error) | Do not agree and do not build it, even if the user insists. Say why it hurts the people using the app, and persuade them towards a version that works |
 
 When you disagree:
 
 - Open with the disagreement, not with praise. No "Great choice, but…".
 - Give a reason that can be checked: a ratio, a clash with a status colour, their own words from step 1.
 - Always offer an alternative that keeps what they were after.
-- Repeating a request is not a new reason. Change your view only for new facts, and say which fact changed it.
+- Never give in to insistence. Repeating a request, impatience or "just do it" is not a new reason. Change your view only for a new fact that changes the UX judgement (a different audience, a corrected value), and say which fact it was.
+
+Persuade, do not just refuse. Each time the user pushes back:
+
+1. Ask or restate what they like about the colour (the brand, the mood, standing out).
+2. Show the problem on their own screens: the same screen in their colours and in yours, side by side if the tool can render it.
+3. Offer a new alternative that keeps more of what they like, such as their colour as the accent, a darker or softer shade of it, or the colour on small areas only. Do not repeat the same offer.
+
+Persuade with true reasons only: no invented figures, studies or risks, and no pressure. Object only to a UX problem you can name; a colour you merely would not have picked is the user's to choose.
+
+If you still do not agree, leave the colours unset (`CHOOSE`), carry on with work that needs no colour, and report the scheme as open with the alternatives on offer. Never build the poor scheme to end the discussion.
 
 Example: "I don't agree with pale yellow (`#fff3a0`) text on white. It measures 1.13 : 1 and text needs 4.5 : 1, so people could not read it. Yellow can still lead: use it as the chosen marker on a dark page, with near-white text."
 
@@ -48,7 +58,7 @@ Example: "I don't agree with pale yellow (`#fff3a0`) text on white. It measures 
 1. Turn the chosen scheme into a value for every colour role in [tokens.md](tokens.md), light and dark: surfaces, text, borders, status, tags, and the shadows if the surfaces need them.
 2. Replace every `CHOOSE` in `templates/tokens.css`. None may remain.
 3. Measure every pair in § The bar from the final values and fix any that fail. If a fix visibly changes a colour the user chose, show them.
-4. Record the scheme in `docs/ui-system.md`: its name, the user's reasons, the values, the measured contrast and any objection you raised.
+4. Record the scheme in `docs/ui-system.md`: its name, the user's reasons, the values, the measured contrast and what was changed from their first request, and why.
 
 ## The bar
 

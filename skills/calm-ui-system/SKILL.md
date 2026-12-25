@@ -58,7 +58,7 @@ The templates are React + TypeScript + plain CSS. In another stack, keep each co
 
 Build the whole system once, in this order, so each layer uses the one before it:
 
-0. **Colour scheme.** Ask the user what they want, propose three schemes from their answers and wait for their choice ([references/colour-scheme.md](references/colour-scheme.md)). There is no default palette. Do not agree with a choice that does not hold up: say so, say why and offer a better one. Write no colour before a scheme is settled.
+0. **Colour scheme.** Ask the user what they want, propose three schemes from their answers and wait for their choice ([references/colour-scheme.md](references/colour-scheme.md)). There is no default palette. Never give in to a choice that makes the UX worse, even if the user insists: say so, say why and persuade them towards a better one. Write no colour before a scheme is settled.
 1. **Tokens.** Fill the colour roles from the chosen scheme. Add the light and dark token blocks, the type scale, weights and the interaction layer from [references/tokens.md](references/tokens.md) to the global stylesheet (`templates/tokens.css`). Add the inline theme script so the theme is set before paint.
 2. **Primitives.** Button (four kinds), StatusLabel, CountPill, ErrorMessage and Notice, Field (label, input, help, error), Chip.
 3. **Containers.** Card, EmptyState, PageHeader, TopBar with the one primary action, SideMenu and BottomBar for phones, SegmentedControl.
