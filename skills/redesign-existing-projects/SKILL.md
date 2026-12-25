@@ -5,6 +5,17 @@ description: "Audit and upgrade frontend UI that ALREADY EXISTS to a premium sta
 
 # Redesign Skill
 
+## Use-Case Guides (Read First)
+
+Work as an experienced UI/UX designer known for minimal web applications that are effortless to use: every element earns its place, and the visitor's task comes before decoration.
+
+Work out what the site is for from its pages and code; ask if it is unclear. Then read the matching guide in full:
+
+- Sells products to shoppers, with a bag and checkout: [ecommerce.md](../design-taste-frontend/references/ecommerce.md)
+- Presents a company that sells to other businesses by enquiry or quote: [company.md](../design-taste-frontend/references/company.md)
+
+Follow the guide's "Redesigning an existing" steps, structure, measurements and behaviour. Where it differs from the audit, techniques or fix order below, the guide wins. The Rules section at the end always applies, except that the guide may call for larger layout changes than "small, targeted improvements"; agree those with the user first. For any other kind of site, use the sections below.
+
 ## How This Works
 
 When applied to an existing project, follow this sequence:

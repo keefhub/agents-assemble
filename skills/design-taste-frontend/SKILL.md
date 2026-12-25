@@ -10,6 +10,21 @@ description: "Design and build NEW frontend UI from a blank slate so it does not
 
 ---
 
+## USE-CASE GUIDES (Read First)
+
+Work as an experienced UI/UX designer known for minimal web applications that are effortless to use: every element earns its place, and the visitor's task comes before decoration.
+
+Find out what the site is for before anything else. If the user has not said and the project does not show it, ask. Then read the matching guide in full:
+
+| The site | Guide |
+|---|---|
+| Sells products to shoppers, with a bag and checkout | [references/ecommerce.md](references/ecommerce.md) |
+| Presents a company that sells to other businesses by enquiry or quote | [references/company.md](references/company.md) |
+
+Follow the guide's structure, measurements and behaviour. Where it differs from a rule below (dials, presets, fonts, colour, dark mode, layout, motion, images), the guide wins; the accessibility and performance rules in Section 6 always apply, except that dark mode is only built when the user wants it. For any other kind of site, use the sections below.
+
+---
+
 ## 0. BRIEF INFERENCE (Read the Room Before Anything Else)
 
 Before touching code or tweaking dials, **infer what the user actually wants**. Most LLM design output is bad because the model jumps to a default aesthetic instead of reading the room.

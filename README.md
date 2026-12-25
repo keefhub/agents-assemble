@@ -444,8 +444,8 @@ done you get one pull request with:
 | `/bugfix` | Disciplined defect fixing: reproduce, find the cause, make the smallest fix, add a regression check |
 | `/write-bug-report` | Turns a rough observation into a reproducible bug report |
 | `/user-story-creator` | Turns a rough request into user stories with acceptance criteria |
-| `/design-taste-frontend` | Designs new UI that does not look templated |
-| `/redesign-existing-projects` | Upgrades existing UI without breaking it |
+| `/design-taste-frontend` | Designs new UI that does not look templated; has guides for [ecommerce](skills/design-taste-frontend/references/ecommerce.md) and [company](skills/design-taste-frontend/references/company.md) sites |
+| `/redesign-existing-projects` | Upgrades existing UI without breaking it, using the same ecommerce and company guides |
 | `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of components, flows and words; asks you for the colour scheme in a new project |
 
 ### Agents
