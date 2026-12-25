@@ -21,7 +21,7 @@ Find out what the site is for before anything else. If the user has not said and
 | Sells products to shoppers, with a bag and checkout | [references/ecommerce.md](references/ecommerce.md) |
 | Presents a company that sells to other businesses by enquiry or quote | [references/company.md](references/company.md) |
 
-Follow the guide's structure, measurements and behaviour. Where it differs from a rule below (dials, presets, fonts, colour, dark mode, layout, motion, images), the guide wins; the accessibility and performance rules in Section 6 always apply, except that dark mode is only built when the user wants it. For any other kind of site, use the sections below.
+Follow the guide's structure, measurements and behaviour. Where it differs from a rule below (dials, presets, fonts, colour, dark mode, layout, motion, images), the guide wins; the accessibility and performance rules in Section 6 always apply, except that dark mode is only built when the user wants it. At the end, run the guide's own checklist in place of Section 14. A shop's bag and a company's quote form are in scope, although this skill otherwise leaves out multi-step product UI. For any other kind of site, use the sections below.
 
 ---
 

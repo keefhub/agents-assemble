@@ -9,10 +9,11 @@ How to design or redesign a shop: a site where a visitor picks a product and buy
 Find these out from the code, the existing site or the user. Ask for what is missing, in one round.
 
 1. What is sold, to whom, and how many products?
-2. What decides the choice (taste, size, fit, price, look)? That becomes the line under the product name and the filters.
-3. Are there real product photographs? Ask for them first.
-4. What can go wrong with an order (sold out, limited stock, delivery cut-off, minimum spend)?
-5. What colours does the brand use? Agree them as in § Colour and type.
+2. What decides the choice (taste, size, fit, price, look)? That becomes the line under the product name and, where it can be filtered, a filter.
+3. Does the shopper have to choose something before buying, such as a size? If so, use § Products with sizes as well.
+4. Are there real product photographs? Ask for them first.
+5. What can go wrong with an order (sold out, limited stock, delivery cut-off, minimum spend)?
+6. What colours does the brand use? Agree them as in § Colour and type.
 
 **No photographs?** Say that the shop will not look good without them. Offer to generate stand-ins if an image tool is available, and get a yes first if it costs money. Never fill the gap with drawings, icons, typeset labels, stock-image links or empty grey boxes. Tell the user which pictures are stand-ins.
 
@@ -22,7 +23,8 @@ Find these out from the code, the existing site or the user. Ask for what is mis
 - One wide opening photograph (about 21:9) with the product in use on one side and a calm area on the other for text.
 - One or two 3:2 photographs for articles.
 - Product names on generated packaging must match the product list. Check each one.
-- Do not hide or crop out an image tool's own mark.
+- Never crop, cover or blur a picture in order to remove an image tool's mark. A crop the layout needs is fine even if it loses one. Whenever pictures are generated, say so in the footer.
+- Keep the whole product inside the frame with space at the edges, so it survives cropping.
 - Export at about 1200 px wide for products and 2800 px for the opening. Set `width`, `height` and real `alt` text on all; lazy-load everything below the first screen.
 
 ## Page order
@@ -32,8 +34,8 @@ Find these out from the code, the existing site or the user. Ask for what is mis
 | 1 | Notice line | One useful fact: order cut-off or free delivery threshold. Leave it out if there is none |
 | 2 | Header | Name, 4 to 5 links, search, account, bag with a count |
 | 3 | Opening | Wide photograph, a factual heading, one line with a starting price, one button to the list |
-| 4 | Product list | Heading, filters and sort on one row, then the grid. Its first row starts on the first desktop screen |
-| 5 | One extra offer | A subscription, bundle or gift, in one tinted band. Optional |
+| 4 | Product list | Heading, filters and sort on one row, then the grid. At least 200 px of its first row shows on the first desktop screen |
+| 5 | One extra offer | A subscription, bundle, gift or service such as repairs, in one tinted band. Optional |
 | 6 | Journal | One lead article with a large photograph, two or three smaller. Optional |
 | 7 | Footer | Address and hours, delivery prices, contact, newsletter, legal links |
 
@@ -45,7 +47,8 @@ Leave out: three reasons to buy, testimonial carousels, badge rows, countdowns, 
 | --- | --- | --- |
 | Page width and side space | up to 1600 px, 48 px | full, 16 px |
 | Header | one row, 66 px | name and tools, then links on a second row |
-| Opening | full-bleed photograph, text over its calm side in 36% of the width | photograph cropped to the product, text below it |
+| Opening | full-bleed photograph, text over its calm side in 36% of the width, heading in three lines at most, left edge in line with the shop's name | photograph cropped close to the product, roughly square and full width, text below it |
+| Opening height | natural height, but never more than the screen height less 380 px; crop the photograph to fit | up to 45% of the screen height |
 | Opening heading | 28 to 52 px, scaling with the width | 30 px |
 | Section heading | 32 to 34 px | 28 px |
 | Product grid | 3 columns, 52 px between rows, 32 px between columns | 2 columns, 34 px and 12 px |
@@ -53,7 +56,9 @@ Leave out: three reasons to buy, testimonial carousels, badge rows, countdowns, 
 | Space between sections | 88 to 96 px | 56 to 64 px |
 | Corners | 10 px on photographs; full round on buttons, filters and fields | 8 px; same |
 
-Use 2 columns between 560 and 900 px. Do not put boxes, borders or shadows around products, or rules between them: the photograph is the shape.
+Use 2 columns between 560 and 900 px. On a phone, put the button under the price at full width when they do not fit side by side.
+
+On a phone, the heading, filters and sort take two rows at most: the heading with sort beside it, then one row that scrolls sideways. Do not put boxes, borders or shadows around products, or rules between them: the photograph is the shape.
 
 ## Product item
 
@@ -71,6 +76,8 @@ Photograph and text together are one button that opens the product. Specificatio
 
 **Filters.** At most two groups, shown as plain text buttons; a chosen one fills with the ink colour. If colour carries meaning in the packaging, repeat it as a dot beside the word. The list updates at once, says how many are shown, and offers "Show all" when nothing matches.
 
+**Search and account.** Search filters the list in place. Leave out Account if the shop has none. Articles open as their own pages.
+
 **Quick add.** Adds the usual size, updates the bag count, and shows a short message naming what was added with "View bag". It does not open the bag or move the page.
 
 **Product view.** A panel from the right; on a phone, a full screen.
@@ -78,9 +85,20 @@ Photograph and text together are one button that opens the product. Specificatio
 - Desktop: the large photograph fills the left, choices sit in a 460 px column.
 - Order: name, origin and flag, deciding line, two sentences of description, size with prices, options, quantity with "Add to bag, £11.60", then the facts.
 - The button shows the total and changes with size and quantity.
-- On a phone the quantity and button stay fixed at the bottom of the screen.
+- On a phone the quantity and button stay fixed at the bottom of the screen. The photograph takes about half the screen height, so the first choice is fully visible above them.
 - After adding, stay in the view and confirm beside the button.
 - If the site needs shareable or searchable product pages, use the same layout as a page with its own address.
+
+**Products with sizes.** For clothes, shoes and anything else the shopper must fit:
+
+- The list button says "Choose size" and opens the sizes under the item; choosing one adds it. Remember the size, so later buttons say "Add size M".
+- Filter by kind with text buttons, and by size with one "Your size" menu. The menu shows only items in stock in that size. Group different systems, such as letters and waist sizes, inside it.
+- Under the name, show the material, then the fit with its advice ("Roomy, size down if between").
+- In the product view, put the price under the name, then sizes, quantity and button, then the description. Do not repeat the price on each size when it is the same.
+- Stock is counted per size. A sold-out size stays visible, struck through, and offers "Email me". Say how many are left only when few are.
+- Offer a size guide with the garment's own measurements beside the sizes. If the owner has none, ask for them and offer a contact link meanwhile; never invent them.
+- Ask for a worn photograph with the wearer's height and size, a back view and a close view of the material. Show them after the main photograph.
+- In the bag, the size can be changed on the line.
 
 **Bag.** A 440 px panel from the right; full screen on a phone. Each line has a small photograph, name, chosen options, line total, quantity and Remove. Goods, delivery and total stay at the bottom with one full-width checkout button. Say how much more gives free delivery. Never allow more than the stock left, and say why the button stopped.
 
@@ -110,9 +128,11 @@ The approved example, a coffee roaster, used page `#f4eee5`, band `#eae0d2`, tex
 ## Check before you finish
 
 - [ ] At 300 px wide, the screenshot is plainly a shop, and it is plain what it sells.
-- [ ] The first product row starts on the first desktop screen.
+- [ ] At 1360 × 900 and 1280 × 720, enough of the first product row shows to tell what it is.
+- [ ] On a phone, the opening photograph shows the product large, and products follow within one more screen.
+- [ ] On a phone, the first choice in the product view is not hidden behind the fixed button.
 - [ ] The photographs look like one set and belong to the page.
 - [ ] A visitor can add an item without opening it, and can change or remove it.
 - [ ] Sold out, limited, empty bag and no results have all been seen.
 - [ ] No sideways scroll at 320 and 375 px; text contrast is at least 4.5:1, measured on the photograph too.
-- [ ] With the name covered, it could not be mistaken for the last shop you designed.
+- [ ] With the name covered, it could not be mistaken for another brand's shop: its photographs, colours and type are its own.

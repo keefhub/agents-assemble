@@ -96,7 +96,7 @@ Leave out: slogans, mission statements, logo walls, big-number tiles, icon rows,
 - One wide opening picture of the real place of work or stock (about 21:9), eye level, daylight, no people posing.
 - One picture of the work being done with care: hands, tools, inspection.
 - Categories as one set: same background, angle and light, landscape 3:2.
-- Do not hide or crop out an image tool's own mark. Check that generated goods look right to an expert.
+- Never crop, cover or blur a picture in order to remove an image tool's mark. A crop the layout needs is fine even if it loses one. Whenever pictures are generated, say so in the footer. Check that generated goods look right to an expert.
 - Set `width`, `height` and real `alt` text on all; lazy-load everything below the first screen.
 
 ## Colour and type
@@ -128,4 +128,4 @@ The approved example, an electronics parts trader, used white, `#eef0f2`, text `
 - [ ] The enquiry works from the search, a table row, the header and an unknown item.
 - [ ] No sideways scroll at 320 and 375 px; text contrast is at least 4.5:1, on the dark section too.
 - [ ] No large empty column on desktop; the phone page is not padded with full-size pictures or endless rows.
-- [ ] With the name covered, it could not be mistaken for the last company site you designed.
+- [ ] With the name covered, it could not be mistaken for another company's site: its photographs, colours and type are its own.
