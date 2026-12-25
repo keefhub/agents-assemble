@@ -91,7 +91,8 @@ test("E2E-04: a valid answer writes the report and one schema-valid event with n
   expect(e.run).toBe(fs.readFileSync(path.join(f.dir, ".run-logs/demo/run-id"), "utf8").trim());
   const raw = fs.readFileSync(path.join(f.dir, "docs/features/demo/events.jsonl"), "utf8");
   expect(raw).not.toContain("STUB-SUMMARY-TEXT-77");
-  expect(raw).not.toMatch(/cost|usd|0\.5/i);
+  // Without the time: "12:37:00.587Z" holds "0.5" and is not a cost.
+  expect(raw.replace(String(e.ts), "")).not.toMatch(/cost|usd|0\.5/i);
 });
 
 test("E2E-05: an invalid answer is a fault, retried once, then FAIL station-fault with no report", () => {

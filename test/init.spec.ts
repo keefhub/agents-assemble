@@ -17,6 +17,8 @@ const PKG = JSON.stringify({ name: "shop", scripts: { lint: "eslint .", build: "
 function repo(files: Record<string, string> = {}): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aa-init-"));
   git(dir, "init", "-q", "-b", "main");
+  git(dir, "config", "user.email", "factory@example.test");
+  git(dir, "config", "user.name", "Factory Test");
   for (const [f, body] of Object.entries({ "package.json": PKG, "package-lock.json": "{}", "tsconfig.json": "{}", ...files })) write(dir, f, body);
   return dir;
 }
