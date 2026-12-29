@@ -37,7 +37,7 @@ Stop (`STATUS: BLOCKED`) only when:
 
 None of these is a stop; decide it and go on:
 
-- **The story disagrees with an earlier feature's spec, test or standing document.** The newer story wins. Record it `[auto]`, list each earlier document and test to amend in `impact.md`, and put each in a Step's Files.
+- **The story disagrees with an earlier feature's spec, test or standing document.** The newer story wins. Record it `[auto]`, list each earlier document and test to amend in `impact.md`, and put each in a Step's Files; a test the Decision contradicts also goes in that Step's `Retires`.
 - **In a revision that answers a `narrows-done` stop**, replace that decision's `[auto: narrows intent §6]` with `[human: ruling]` as the owner ruled, or remove it when the ruling drops the capability.
 - **In a revision after a blocked task**, a slip in the plan (a file missing from a Step's Files, a wrong Verify command): correct `## 8. Steps` alone. That is a plan correction and costs no rule revision (the brief says how many of each are left). Never change an existing screen to match a test row; fix the row.
 
@@ -53,7 +53,8 @@ None of these is a stop; decide it and go on:
    - **Contract**: what other code and the owner depend on: stored shapes, routes, every visible text exactly, the shared pieces (path and signature) and what must not be added. Say it once here; Steps and rows refer to it.
    - **Test rows**: start, action, expected, with literal values, each able to fail (probe where the bug would show, at the boundary itself). `e2e` is the norm; `manual` only for what the runner cannot observe. Every e2e-observable "Before merge" check of `impact.md` is a row.
    - **Steps**, per [plan-step-template.md](plan-step-template.md): files, the test rows each writes, order, risk, Verify, Stop-if. Name rows, never copy them; no pseudocode. Every `unproven` safety fact is a Stop-if.
-4. **Check.** Run `npm run check:spec -- <slug>` and fix every `FAIL`. Re-read [gates.md](gates.md) and fix what the lint cannot see.
+4. **Older tests.** Run `npm run factory -- affected --slug <slug>` and open each older spec it lists: does a Decision contradict one of its tests? Then it goes in the `Retires` of the Step that makes the change ([plan-step-template.md](plan-step-template.md)). Name every older spec you opened in `impact.md`, the ones that must keep passing too. The list is an estimate: a page reached only by clicking, and a break through stored data, are yours to think of.
+5. **Check.** Run `npm run check:spec -- <slug>` and fix every `FAIL`. Re-read [gates.md](gates.md) and fix what the lint cannot see.
 
 ### Revision mode
 

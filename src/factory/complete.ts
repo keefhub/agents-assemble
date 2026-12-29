@@ -2,7 +2,9 @@
 // orchestrator agent writes `.run-logs/<slug>/completion.md` (a summary only it has) between them.
 //
 //   --verify  Needs every Step committed. The build and the feature's own e2e spec (`npm run -s verify`, output in
-//             briefs/completion.txt); a failure gets ONE completion fix (`step <last> --fix`) and a second run into
+//             briefs/completion.txt), then the older specs the slice can break (olderTests.ts, into the same file). A
+//             failing test is diagnosed first (diagnose.ts); what the diagnosis asks for, a completion fix (`step <last> --fix`),
+//             a change to an old test, or one second run, is done ONCE per phase and the tests run again into
 //             completion-2.txt; still failing: stop `completion-e2e-failed`. Then the feature review
 //             (`dispatch feature-review`, with the conveyor's `briefs/feature-review-input.md` index (digest path, changed files, part list; the slice's diff is in `-<k>.md` parts) as its brief; its `read` must list the index and every part or the review is `review-incomplete`; log.md is rendered first, for the reviewer); a FAIL gets ONE completion fix
 //             (`step <last> --fix <the review report>`) and one more review; a second FAIL: stop `feature-review-failed`.
@@ -21,10 +23,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cmdDispatch } from "./dispatch";
-import { writeFeatureReviewInput } from "./reviewInput";
+import { codeBrief, diagnose, failingTests, type Failing } from "./diagnose";
+import { runOlderTests } from "./olderTests";
+import { sliceBase, writeFeatureReviewInput } from "./reviewInput";
+import { createRunner } from "./runner";
 import { commitBookkeeping } from "./gates";
 import { writeLog } from "./log";
-import { appendEvent, capture, checkSlug, committedSteps, git, lastFeatureAttempt, parseArgs, pushHead, readEvents, readJson, refuse, requireWorkBranch, runDir, say, sh, takeLock } from "./lib";
+import { appendEvent, capture, checkSlug, committedSteps, git, lastFeatureAttempt, parseArgs, pushHead, readEvents, readJson, refuse, requireWorkBranch, runDir, say, sh, takeLock, writeBrief } from "./lib";
 import { listSteps, specPath } from "./spec";
 import { discardStep, stepManifest } from "./tree";
 import { failWithStop } from "./stop";
@@ -73,7 +78,7 @@ export function cmdComplete(args: string[]): string {
 
   /** The build and the feature's own spec, never the full suite. True when the command exited 0. */
   let runs = 0;
-  const verify = (): { ok: boolean; file: string } => {
+  const verify = (): { ok: boolean; file: string; report: string } => {
     const n = ++runs;
     const file = path.join(briefsDir, n === 1 ? "completion.txt" : `completion-${n}.txt`);
     const log = path.join(runDir(slug), n === 1 ? "completion-raw.log" : `completion-raw-${n}.log`);
@@ -82,12 +87,12 @@ export function cmdComplete(args: string[]): string {
     fs.writeFileSync(file, text);
     say(`completion run ${n}: exit ${r.status} (${file})`);
     for (const l of text.split("\n").filter((x) => /^(EXIT|\[)/.test(x)).slice(0, 20)) say(l);
-    return { ok: r.status === 0, file };
+    return { ok: r.status === 0, file, report: log.replace(/\.log$/, ".playwright.json") };
   };
 
   /** One completion fix of the last Step, run through `step --fix`: gate, risk review and commit like any step. */
-  const fix = (brief: string): void => {
-    const c = capture(() => cmdStep([slug, String(last), "--fix", brief, ...(p.bools.has("pr") ? ["--pr"] : []), ...(noPush ? ["--no-push"] : [])]));
+  const fix = (brief: string, more: string[] = []): void => {
+    const c = capture(() => cmdStep([slug, String(last), "--fix", brief, ...more, ...(p.bools.has("pr") ? ["--pr"] : []), ...(noPush ? ["--no-push"] : [])]));
     if (c.finish === null) return;
     if (c.finish.verdict === "BLOCKED") {
       // The blocked fix's dirty files are the slice's own (the Files of any Step) and are thrown away (its reports stay, for the stop's detail).
@@ -99,15 +104,67 @@ export function cmdComplete(args: string[]): string {
     throw c.finish; // a FAIL is a stop `step` already wrote; a REFUSED is plain
   };
 
-  // ---- the build and the feature's own e2e spec ----
-  let latest = verify();
-  if (!latest.ok) {
-    if (did("e2e-fix")) return stop("completion-e2e-failed", tailOf(latest.file));
-    record("e2e-fix");
-    fix(latest.file);
+  /**
+   * Why did these tests fail, and what next: asked once per phase, before anything is changed. Runs the change it asks for; true
+   * when only a second run is needed. With no failing test to ask about (the build failed) the digest goes to the implementer.
+   */
+  const answer = (phase: string, title: string, digest: string, failing: Failing[], rerunLeft: boolean): boolean => {
+    if (failing.length === 0) {
+      record(`${phase}-fix`); // before it runs: a fix that stops the run was the one fix
+      fix(digest);
+      return false;
+    }
+    const output = tailOf(digest);
+    const d = diagnose({ slug, step: last, runner: createRunner(stop), title, output, failing, notes: [`Every Step of the slice is committed. The commit before the slice: ${sliceBase(slug)} (\`git diff ${sliceBase(slug)}...HEAD -- <path>\` shows what it changed).`], rerunLeft, base: sliceBase(slug) });
+    if (d.blocked) stop("completion-e2e-failed", [...d.lines, `the diagnosis: ${d.report}`, ...output]);
+    if (d.rerun) return true;
+    record(`${phase}-fix`);
+    const named = path.join(briefsDir, `completion-old-tests-${last}.json`);
+    if (d.tests.length > 0) fs.writeFileSync(named, JSON.stringify(d.tests, null, 2) + "\n");
+    fix(writeBrief(slug, "completion-fix", title, codeBrief(d.code, output)), [...(d.tests.length > 0 ? ["--old-tests", named] : []), ...(d.code.length > 0 ? [] : ["--no-code"])]);
+    return false;
+  };
+
+  /** Runs a phase's tests until they pass: at most one second run, then one change, then the stop. */
+  const settle = (phase: string, title: string, attempt: () => { ok: boolean; file: string; failing: Failing[] }): string => {
+    let r = attempt();
+    if (r.ok) return r.file;
+    if (did(`${phase}-fix`)) return stop("completion-e2e-failed", tailOf(r.file));
+    if (answer(phase, title, r.file, r.failing, true)) {
+      r = attempt();
+      if (r.ok) return r.file;
+      answer(phase, title, r.file, r.failing, false);
+    }
+    r = attempt();
+    return r.ok ? r.file : stop("completion-e2e-failed", tailOf(r.file));
+  };
+
+  // ---- the build, the feature's own e2e spec, then the older specs the slice can break ----
+  let olderRuns = 0;
+  /** Its output joins the digest of the own spec's run, so the review reads both. */
+  const older = (digest: string): { ok: boolean; file: string; failing: Failing[] } => {
+    const o = runOlderTests(slug, ++olderRuns);
+    fs.appendFileSync(digest, `\n${o.lines.join("\n")}\n`);
+    if (o.before.length > 0) record(`older-failed-before:${o.before.length}`);
+    say(`older specs: ${o.specs.length} run, ${o.failing.length} failing, ${o.before.length} failing before this slice too`);
+    return { ok: o.ok, file: digest, failing: o.failing };
+  };
+  const own = (): { ok: boolean; file: string; failing: Failing[] } => {
     latest = verify();
-    if (!latest.ok) return stop("completion-e2e-failed", tailOf(latest.file));
-  }
+    return { ...latest, failing: latest.ok ? [] : failingTests(latest.report) };
+  };
+  let latest: { ok: boolean; file: string; report: string };
+  settle("e2e", "The feature's own e2e spec fails at completion", own);
+  let first = true;
+  settle("older", "Older tests fail at completion", () => {
+    // After a change the own spec is run again too (with the build): the change must not have broken what it vouched for.
+    if (!first) {
+      const o = own();
+      if (!o.ok) return o;
+    }
+    first = false;
+    return older(latest.file);
+  });
   record("e2e-pass");
 
   // ---- the feature review ----
@@ -131,8 +188,9 @@ export function cmdComplete(args: string[]): string {
     record("review-fix");
     fix(r.file);
     // The fix changed the code the e2e run vouched for: build and run the feature's spec again before the second review.
-    latest = verify();
-    if (!latest.ok) return stop("completion-e2e-failed", tailOf(latest.file));
+    // The older specs it can break are run again with it.
+    const again = own();
+    if (!again.ok || !older(again.file).ok) return stop("completion-e2e-failed", tailOf(again.file));
     r = review();
     if (!r.pass) return stop("feature-review-failed", findingLines(r.report));
   }

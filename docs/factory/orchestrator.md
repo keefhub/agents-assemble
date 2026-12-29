@@ -128,6 +128,8 @@ Tier table (one place: `src/factory/stations.ts`):
 | spec-review ×2 | `spec-codebase-verifier`, `spec-cold-reader` | sonnet | read-only |
 | tests | `pipeline-test-author` | sonnet | edit `e2e/` only |
 | implement / fix | `pipeline-implementer` | sonnet | edit, Bash (guarded) |
+| diagnose | `pipeline-diagnoser` | sonnet | read-only |
+| test-update | `pipeline-test-author` | sonnet | edit `e2e/` only |
 | docs | new `pipeline-docs` (takes over the orchestrator's doc edits) | sonnet | edit `CLAUDE.md`, `Reference.md`, profile |
 | risk-review, feature-review | `pipeline-risk-reviewer`, `pipeline-feature-reviewer` | sonnet | read-only |
 | decompose | `pipeline-decomposer` | sonnet | write `docs/requirements/<goal>.md` only |

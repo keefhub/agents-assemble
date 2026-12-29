@@ -1,11 +1,16 @@
 // `factory step <slug> <N>`: one task end to end, so the rules (attempt limits, what triggers a risk review, when a
 // stop is written) live in code and not in a skill's prose. The skills call this one command per task.
 //
-//   [build when .next is stale] -> tests (test author) -> red -> implement -> gate -> [fix -> gate] -> [risk-review -> [fix -> gate -> risk-review]] -> commit
+//   [build when .next is stale] -> tests (test author) -> red -> implement -> gate -> [answer -> gate] -> [risk-review -> [fix -> gate -> risk-review]] -> commit
+//
+// A gate whose tests fail is not retried blindly: `diagnose` says why each one fails and what to do next (diagnose.ts), and
+// that is run: a fix of the code, a change to an old test a Decision made obsolete, a second run, or BLOCKED for the
+// spec writer. Any other gate failure names its own cause and goes straight to the fix.
 //
 // A Step whose Files add or change no e2e/ file (a docs Step) skips the build check, tests and red: implement -> gate -> ...
 //
-// One fix per step: the Step gets at most two attempts in all (implement, then one fix), whichever check failed first.
+// One fix per step: the Step gets at most two attempts in all (implement, then one fix), whichever check failed first. One
+// change to old tests and one second run are allowed beside it.
 //
 // `--fix <brief>` is the completion fix: the Step is already committed, one `fix` worker is briefed with the failure
 // (the feature's e2e run or the feature review), then gate, risk review when the gate asks for it, and a commit
@@ -30,15 +35,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { lineOf, readDecisions, verdictOf } from "./decisions";
 import { cmdDispatch } from "./dispatch";
+import { codeBrief, diagnose, failingInGate, restoreOldTests, updateOldTests, type Diagnosis, type Finding } from "./diagnose";
+import { readOldTests } from "./oldTests";
 import { createRunner, findingLines, reportFileOf, type Report } from "./runner";
 import { writeRiskReviewInput } from "./reviewInput";
-import { buildIfStale, cmdCommit, cmdGate, cmdRed, gatePath, type GateFile } from "./gates";
+import { buildIfStale, cmdCommit, cmdGate, cmdRed, gatePath, redPath, type GateFile } from "./gates";
 import { blocked, checkSlug, checkStep, committedSteps, lastAttempt, parseArgs, readEvents, readJson, refuse, requireWorkBranch, runDir, say, takeLock, writeBrief } from "./lib";
 import { readStep, specHash, specPath } from "./spec";
 import { failWithStop } from "./stop";
 
 /** The red failures the test author may retry, with the red output as the brief; any other is a stop. */
-const RED_RETRY = new Set(["tests-pass-before-code", "red-not-proven", "tests-do-not-typecheck", "regression-tag-misused"]);
+const RED_RETRY = new Set(["tests-pass-before-code", "red-not-proven", "tests-do-not-typecheck", "regression-tag-misused", "retired-test-unchanged"]);
+
+type Conflict = { file: string; test: string; why: string };
+/** The tests an implementer says its finished code contradicts (`testConflicts`). */
+const conflictsOf = (r: (Report & { testConflicts?: Conflict[] }) | null): Conflict[] => r?.testConflicts ?? [];
 
 const reportPath = (slug: string, station: string, step: number, attempt: number): string => reportFileOf(slug, station, step, attempt);
 
@@ -63,7 +74,7 @@ function lastTestsAttempt(slug: string, step: number): number {
 }
 
 export function cmdStep(args: string[]): string {
-  const p = parseArgs(args, ["fix"], ["no-push", "pr"]);
+  const p = parseArgs(args, ["fix", "old-tests"], ["no-push", "pr", "no-code"]);
   const slug = checkSlug(p.positional[0]);
   const step = checkStep(p.positional[1]);
   if (p.positional.length > 2) refuse("too-many-arguments");
@@ -103,7 +114,8 @@ export function cmdStep(args: string[]): string {
   const worker = (station: string, attempt: number, brief?: string): Report => {
     const file = reportPath(slug, station, step, attempt);
     const report = runner.worker([station, slug, String(step), "--attempt", String(attempt), ...(brief === undefined ? [] : ["--brief", brief])], file);
-    if (report.status === "BLOCKED") {
+    // An implementer blocked only by tests it may not change has written its code: the gate runs those tests and the diagnosis decides.
+    if (report.status === "BLOCKED" && conflictsOf(report).length === 0) {
       say(`REPORT: ${file}`);
       return blocked(`${station}-blocked`);
     }
@@ -118,7 +130,13 @@ export function cmdStep(args: string[]): string {
     // ---- completion fix: one fix worker, then the same gate and review as any step, no second attempt ----
     attempt = Math.max(2, lastAttempt(slug, step) + 1);
     gateFailToken = "completion-fix-failed";
-    worker("fix", attempt, completionFix);
+    // `complete` has asked why already: `--old-tests` names the file with the old tests to change, and `--no-code` says that is all.
+    const oldTests = p.flags["old-tests"] === undefined ? null : readJson<Finding[]>(p.flags["old-tests"]);
+    if (oldTests !== null) {
+      const update = updateOldTests(slug, step, runner, oldTests, false);
+      if (!update.ok) return stopAndFail("test-update-failed", update.why);
+    }
+    if (!p.bools.has("no-code")) worker("fix", attempt, completionFix);
   } else {
     // ---- tests and red ----
     resumed = !writesTests || (readJson<Report>(reportPath(slug, "tests", step, 1))?.status === "DONE" && redHolds(slug, step));
@@ -163,21 +181,58 @@ export function cmdStep(args: string[]): string {
     }
 
     // ---- implement ----
-    const done = (station: string, n: number): boolean => readJson<Report>(reportPath(slug, station, step, n))?.status === "DONE";
+    const done = (station: string, n: number): boolean => ((r) => r?.status === "DONE" || conflictsOf(r).length > 0)(readJson<Report>(reportPath(slug, station, step, n)));
     if (resumed && done("fix", 2)) attempt = 2;
     else if (resumed && done("implement", 1)) say("resuming: the first implementation is already done");
     else worker("implement", 1);
   }
 
-  // ---- gate, fix, risk review ----
+  // ---- gate, diagnosis, fix, risk review ----
+  // What is left to try. Each answer to a failure is used at most once, so the loop ends.
+  const locks = completionFix === undefined;
+  const left = { code: attempt < 2, tests: readOldTests(slug, step).changes.length === 0 && readOldTests(slug, step).rejected !== true && completionFix === undefined, rerun: true };
   const fix = (title: string, lines: string[]): void => {
     attempt = 2;
+    left.code = false;
     worker("fix", 2, writeBrief(slug, `fix-${step}-a2`, title, lines));
   };
+  /** Runs what a diagnosis asks for: the old tests first, then the code. A choice that was used up already is the stop. */
+  const act = (d: Diagnosis, output: string[]): void => {
+    if (d.blocked) {
+      say(`REPORT: ${d.report}`);
+      return blocked("diagnose-blocked");
+    }
+    if (d.rerun) {
+      left.rerun = false;
+      return;
+    }
+    if ((d.code.length > 0 && !left.code) || (d.tests.length > 0 && !left.tests)) return stopAndFail(gateFailToken, [...d.lines, ...output]);
+    if (d.tests.length > 0) {
+      left.tests = false;
+      const update = updateOldTests(slug, step, runner, d.tests, locks);
+      if (!update.ok) return stopAndFail("test-update-failed", [...d.lines, ...update.why]);
+    }
+    if (d.code.length > 0) fix("The code is wrong: the diagnosis of each failing test, then the gate's output", codeBrief(d.code, output));
+  };
   for (;;) {
-    const gate = run(cmdGate, [slug, String(step), ...(completionFix === undefined ? [] : ["--completion-fix"])]);
+    const conflicts = [1, 2].flatMap((n) => conflictsOf(readJson<Report>(reportPath(slug, n === 1 ? "implement" : "fix", step, n))));
+    const since = Date.now();
+    const gate = run(cmdGate, [slug, String(step), ...(completionFix === undefined ? [] : ["--completion-fix"]), ...(conflicts.length === 0 ? [] : ["--also-run", [...new Set(conflicts.map((c) => c.file))].join(",")])]);
     if (!gate.ok) {
-      if (attempt >= 2) return stopAndFail(gateFailToken, gate.lines);
+      // A failed type check, build or manifest says itself what is wrong. A failed test does not: that is asked first.
+      const testsFailed = gate.lines.some((l) => /^FAIL RUN .*playwright test/.test(l));
+      // A locked test that was edited comes first: nothing else is judged, or renewed, on a test that was tampered with.
+      const tampered = gate.lines.some((l) => l.startsWith("FAIL LOCKED"));
+      if (testsFailed && !tampered && completionFix === undefined && (left.code || left.tests)) {
+        const before = readJson<{ failingBefore?: string[] }>(redPath(slug, step))?.failingBefore ?? [];
+        const notes = [
+          ...before.map((t) => `Failed before this Step had any code: ${t}`),
+          ...conflicts.map((c) => `The implementer says its code contradicts: ${c.file} | ${c.test}: ${c.why}`),
+        ];
+        act(diagnose({ slug, step, runner, title: gate.reason, output: gate.lines, failing: failingInGate(slug, since), notes, rerunLeft: left.rerun }), gate.lines);
+        continue;
+      }
+      if (!left.code) return stopAndFail(gateFailToken, gate.lines);
       fix(`The gate failed: ${gate.reason}`, gate.lines);
       continue;
     }
@@ -190,8 +245,12 @@ export function cmdStep(args: string[]): string {
     const file = reportPath(slug, "risk-review", step, attempt);
     const report = readJson<Report>(file);
     if (report?.status === "PASS") break;
-    if (attempt >= 2) return stopAndFail("risk-review-failed", findingLines(report));
-    fix("The risk review found problems", findingLines(report));
+    if (!left.code) return stopAndFail("risk-review-failed", findingLines(report));
+    // A rejected change to an old test is put back: the test stands, and it is the code that must meet it.
+    const changedOld = readOldTests(slug, step).changes.map((c) => c.file);
+    const rejected = (report?.findings ?? []).some((f) => f.severity === "blocking" && changedOld.includes(f.file));
+    if (rejected) restoreOldTests(slug, step, locks);
+    fix(rejected ? "The risk review rejected the change to an old test, which was put back: the code must pass it as it is" : "The risk review found problems", findingLines(report));
   }
 
   // ---- commit ----

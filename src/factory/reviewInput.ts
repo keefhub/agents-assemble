@@ -9,6 +9,8 @@ import path from "node:path";
 import { bookkeeping, git, gitLiteral, IGNORED, readJson, runDir, writeFileDeep } from "./lib";
 import { gatePath, type GateFile } from "./gates";
 import { guardSection, readAllGuards, readGuards } from "./guards";
+import { readOldTests } from "./oldTests";
+import { listSteps, readStep } from "./spec";
 import { stepManifest } from "./tree";
 import { loadConfig } from "./config";
 
@@ -112,7 +114,7 @@ function diffItems(out: string): Item[] {
 }
 
 /** The paths touched by the commits of base..HEAD whose subject names `(<slug>)`, bookkeeping left out. */
-function slicePaths(slug: string, base: string): string[] {
+export function slicePaths(slug: string, base: string): string[] {
   const log = git(["log", "--format=%H%x09%s", `${base}..HEAD`]).out.split("\n");
   const set = new Set<string>();
   for (const l of log) {
@@ -176,6 +178,7 @@ export function writeFeatureReviewInput(slug: string, digest: string): string {
       "",
       names.status === 0 ? fence(names.out) : "(the list could not be read)\n",
       ...guardSection(readAllGuards(slug)),
+      ...oldTestSection(slug, listSteps(slug) ?? []),
       ...otherSection(otherCommits(slug, base, paths)),
     ].join("\n"),
   );
@@ -234,10 +237,28 @@ export function writeRiskReviewInput(slug: string, step: number): string {
       ...partLines(parts),
       "",
       ...guardSection(readGuards(slug, step)),
+      ...oldTestSection(slug, [step]),
       ...gateWarningSection(slug, step),
     ].join("\n"),
   );
   return file;
+}
+
+/** The old tests these Steps changed on purpose, each with the Decision that is said to contradict it (empty when there are none). */
+function oldTestSection(slug: string, steps: number[]): string[] {
+  const planned = steps.flatMap((step) => readStep(slug, step)?.retires ?? []).map((t) => `- ${t.action} ${t.file} "${t.title}": the Step's Retires cites ${t.decision}`);
+  const found = steps.flatMap((step) => readOldTests(slug, step).changes).map((c) => `- ${c.action.replace("-test", "")} ${c.file} "${c.title}": ${c.decision === "" ? "no Decision, only how it runs may change" : `a diagnosis cites ${c.decision}`}. ${c.why}`);
+  if (planned.length + found.length === 0) return [];
+  return [
+    "",
+    "## Old tests changed on purpose",
+    "",
+    "Check each: does the Decision it cites really contradict what the old test checked, and does the new test check what the Decision says? If the old test was right, the code broke something: report it `blocking`, with `file` set to the test's file as written here.",
+    "",
+    ...planned,
+    ...found,
+    "",
+  ];
 }
 
 /** The gate's WARN lines, for the reviewer to judge (empty when there are none). */

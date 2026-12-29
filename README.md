@@ -152,6 +152,7 @@ sequenceDiagram
     participant T as Test author (Sonnet)
     participant I as Implementer (Sonnet)
     participant G as Mechanical gate
+    participant D as Diagnoser (Sonnet)
     participant R as Risk reviewer (Sonnet)
 
     O->>C: factory step <slug> <N>
@@ -164,6 +165,10 @@ sequenceDiagram
     I-->>C: DONE, with decisions and deviations
     C->>G: check:task (typecheck, lint, build, the Step's tests, static rules)
     G-->>C: MECH PASS · TIER high or low
+    opt a test fails
+        C->>D: why does it fail, and what next?
+        D-->>C: fix the code · change the old test · revise the spec · run it again
+    end
     alt high tier (Risk high, or an escalation)
         C->>R: review the uncommitted diff
         R-->>C: PASS, or findings → one fix by the implementer
@@ -171,6 +176,12 @@ sequenceDiagram
     C->>C: commit feat(<slug>): step N … with Factory-* trailers
     C-->>O: FACTORY: step OK committed <sha>
 ```
+
+**A failing test is asked about before anything is retried.** The diagnoser says for each one why it fails, and its
+answer picks the next step: fix the code, change an old test that a Decision of the spec made obsolete, repair how a test
+runs, revise the spec, or run it once more. An old test may only be replaced or removed with a Decision that contradicts
+it, and the risk review confirms that. The finished code is kept unless the spec itself has to change. Tests a spec knows
+it makes obsolete are listed up front, in the Step's `Retires` field, and replaced before any code.
 
 If an attempt fails (the gate fails twice, or a review still fails after its fix), a fresh implementer gets a second
 attempt with the first one's report. If a worker reports `BLOCKED` on the spec, `factory revise` has the spec writer
@@ -227,6 +238,7 @@ fired:
 
 - a file changed outside the Step's manifest
 - a locked test changed in how it runs
+- an old test was replaced, removed or repaired
 - the implementer reported a deviation
 - the Step is on its second attempt
 - a test passed before the code existed
@@ -343,7 +355,7 @@ Add the marketplace and enable the plugin in the repository's `.claude/settings.
 }
 ```
 
-Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 20 agents and the
+Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 21 agents and the
 guard hook. `"model": "opus"` puts the chat session, the orchestrator, on Opus.
 
 To try it in one session without committing anything:
@@ -469,6 +481,7 @@ for reference in `archive/skills/run-this/`.
 | `spec-cold-reader` | Sonnet | Reads each Step as the implementer would and reports guesses and open decisions |
 | `pipeline-test-author` | Sonnet | Writes a Step's failing tests before any code |
 | `pipeline-implementer` | Sonnet | Makes the locked tests pass; fixes named findings |
+| `pipeline-diagnoser` | Sonnet | Says why a failing test fails and what to do next; read-only |
 | `pipeline-risk-reviewer` | Sonnet | Reviews a high-tier Step's diff before it is committed |
 | `pipeline-feature-reviewer` | Sonnet | Reviews a whole slice once, at completion |
 | `pipeline-decomposer` | Sonnet | Splits an intent into slices |
@@ -498,10 +511,11 @@ command by command, is in [docs/factory/conveyor.md](docs/factory/conveyor.md).
 | --- | --- |
 | `step <slug> <N> [--pr] [--no-push]` | One Step end to end: packet, tests, red, implement, gate, review if high tier, commit, push |
 | `revise <slug> --brief <report>` | A blocked Step: the spec writer decides, the spec is revised and committed, the Step restarts |
-| `complete <slug> --verify` / `--finish` | The build, the slice's own e2e spec and the feature review, each with at most one fix; then the completion commit |
+| `complete <slug> --verify` / `--finish` | The build, the slice's own e2e spec, the older specs it can break and the feature review, each with at most one fix; then the completion commit |
 | `design <goal>` | The design stage: designer, lint, review, design tests, commit |
 | `brief <slug>` | Where a run stands: steps done, the current step, the last gate, open stops, limits used |
 | `check-tree <slug>` / `discard <slug> <N\|current>` | Is the tree clean apart from the factory's files? Throw away a Step's work by path |
+| `affected <path>…` / `--slug <slug>` | The older e2e specs a change can break, and how each is reached |
 | `stop <slug> <token>` | Record a stop (`stop.md`, an event, a draft pull request with `--pr`) |
 | `decisions <slug>…` | The decisions that narrow what was asked |
 | `thermos-fix <goal> <id> …` | Turn a thermos finding into a fix Step and run it |
@@ -513,7 +527,7 @@ The other scripts:
 | Script | What it does | Last line |
 | --- | --- | --- |
 | `npm run check:task -- <slug> <step>` | The mechanical gate | `MECH: PASS\|FAIL`, `TIER: high\|low`, `ESCALATE: …` |
-| `npm run check:spec -- <slug>` | The spec lint: shape, word budget, test rows, decisions, design | `SPEC-LINT: PASS\|FAIL` |
+| `npm run check:spec -- <slug>` | The spec lint: shape, word budget, test rows, decisions, design, older tests | `SPEC-LINT: PASS\|FAIL` |
 | `npm run step:packet -- <slug> <step>` | Writes the part of the spec a worker reads | `PACKET: <path> (…)` |
 | `npm run -s verify -- <command>` | Runs a command, keeps the whole output in a log, prints a digest of at most 90 lines | The command's own exit status |
 
@@ -678,7 +692,7 @@ When you change the pipeline:
 .claude-plugin/      plugin.json and marketplace.json (this repository is its own marketplace)
 skills/              the 19 skills
 archive/skills/      retired skills, kept for reference (not shipped)
-agents/              the 20 agents (the plugin's, and the conveyor's workers)
+agents/              the 21 agents (the plugin's, and the conveyor's workers)
 hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json
 src/factory/         the conveyor CLI (TypeScript, run with tsx)
