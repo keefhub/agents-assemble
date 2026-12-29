@@ -130,14 +130,6 @@ agent and recorded as `[auto]` in the spec's Decisions, so you can audit it in t
 (`grep -rn '\[auto' docs/features/`). A decision that would narrow something the intent names is tagged
 `[auto: narrows …]` and listed first in the pull request.
 
-There are two other ways in:
-
-| You have | Run | What happens |
-| --- | --- | --- |
-| A feature in plain words | `/ship-this "<feature>"` | Everything above |
-| A rough requirement to explore together | `/help-discover-this "<requirement>"` | An interactive impact analysis and edge-case session that writes vetted stories. Then `/run-this <slug>` |
-| A vetted `story.md` | `/run-this <slug>` | Spec, build, push, one pull request |
-
 ### The conveyor: one step, end to end
 
 A spec's last part is a list of small **Steps**. Each Step names the files it may touch, the test rows it covers, a
@@ -344,7 +336,7 @@ Add the marketplace and enable the plugin in the repository's `.claude/settings.
 }
 ```
 
-Everyone who opens the repository in Claude Code, cloud sessions included, gets the 20 skills, the 20 agents and the
+Everyone who opens the repository in Claude Code, cloud sessions included, gets the 17 skills, the 20 agents and the
 guard hook. `"model": "opus"` puts the chat session, the orchestrator, on Opus.
 
 To try it in one session without committing anything:
@@ -423,11 +415,8 @@ done you get one pull request with:
 | `/agentic-discover` | Splits a ready intent into right-sized slices and writes one vetted story per slice, with no questions |
 | `/agentic-run` | Design, then spec and build of every slice in order on one branch, then acceptance, thermos and one pull request |
 | `/agentic-accept` | Turns the intent's definition of done into Playwright acceptance tests and each hard constraint into a negative test |
-| `/help-discover-this` | Interactive impact analysis and edge-case session for a plain-language requirement. Runs only when invoked by name |
-| `/run-this` | Vetted stories to a pull request: spec stage, build stage, push |
 | `/spec-this` | One story to `spec.md` and `impact.md`: a spec writer, two reviewers, one round |
 | `/do-this` | Builds a spec on the conveyor, Step by Step, then completion |
-| `/enhance-this-spec` | Re-reviews a spec that was edited by hand (up to two rounds) |
 
 **Review**
 
@@ -453,6 +442,11 @@ done you get one pull request with:
 | Skill | What it does |
 | --- | --- |
 | `/pentest-this` | Drives an authorized penetration test through the already-connected ARTEX-CC (`artex`) MCP server: establishes engagement scope, runs the exploration loop, binds findings to evidence, generates the report; refuses to act outside `check_scope` |
+
+**Archived**
+
+`run-this`, `help-discover-this` and `enhance-this-spec`, the manual way to a pull request, were phased out in favour
+of the autonomous pipeline. They are not installed; each is kept for reference in `archive/skills/<name>/`.
 
 ### Agents
 
@@ -588,7 +582,7 @@ It is a guard against slips by a model, not a security boundary.
 | `docs/requirements/<goal>-intent.md` | `/agentic-intent` | yes |
 | `docs/requirements/<goal>.md`, `<goal>-design.md` | `/agentic-discover`, the design stage | yes |
 | `docs/requirements/<goal>-acceptance.md`, `<goal>-thermos.md` | `/agentic-accept`, `/agentic-run` | yes |
-| `docs/features/<slug>/story.md` | `/agentic-discover`, `/help-discover-this` | yes |
+| `docs/features/<slug>/story.md` | `/agentic-discover` | yes |
 | `docs/features/<slug>/spec.md`, `impact.md` | `/spec-this` | yes |
 | `docs/features/<slug>/events.jsonl`, `log.md` | the conveyor | yes |
 | `docs/factory/reviews/<goal>.md` | `factory review-run` | yes |
@@ -672,7 +666,8 @@ When you change the pipeline:
 
 ```
 .claude-plugin/      plugin.json and marketplace.json (this repository is its own marketplace)
-skills/              the 20 skills
+skills/              the 17 skills
+archive/skills/      retired skills, kept for reference (not shipped)
 agents/              the 20 agents (the plugin's, and the conveyor's workers)
 hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json

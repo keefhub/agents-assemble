@@ -4,6 +4,8 @@ description: "Use when a requirement arrives as plain prose rather than a spec �
 disable-model-invocation: true
 ---
 
+**Archived.** Superseded by `/agentic-discover`, which writes the stories from an intent file. Kept for reference; not installed as a live skill. Move it back under `skills/` to reinstate it.
+
 # /help-discover-this
 
 Turns one plain-language requirement into the input the rest of the pipeline needs: an impact analysis, a decomposition into right-sized features, and — one invocation per feature — a `docs/features/<slug>/story.md` whose Gherkin scenarios were **confirmed by the user**, not inferred.

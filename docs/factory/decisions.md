@@ -66,7 +66,7 @@ A reader; it writes nothing, takes no lock, needs no work branch.
    detail lists each offending `NARROWS`/`MALFORMED` line and, for `narrows-done`, the question:
    `Only the owner can drop part of the definition of done. Answer with a ruling (/spec-this <slug> revise) or amend the intent's §6.`
    A slice with no `story.md` is read from its spec alone (Hardening rule 5). No worker runs, nothing is committed, `--pr` opens the draft pull request as every stop does.
-3. **The pull request.** `/agentic-run` and `/run-this` put the output of
+3. **The pull request.** `/agentic-run` puts the output of
    `npm run factory -- decisions <every slice> --markdown` first in the body (after a Stop section when there is
    one), before the per-slice sections.
 4. **The writers.** `writer.md` rule 1 becomes: take the smaller option **that keeps every capability the intent or

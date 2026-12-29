@@ -13,7 +13,7 @@ other file, and you never commit. You never ask a question: decide, and record t
 5. `git ls-files` and `git grep` for any
    claim about existing code. At most 3 existing `docs/features/<slug>/story.md`, only direct collisions.
 
-Follow [help-discover-this Mode A](../../help-discover-this/SKILL.md) phases 1–4 (impact analysis,
+Follow [discovery-procedure.md Mode A](discovery-procedure.md) phases 1–4 (impact analysis,
 vertical-slice split, the four sizing tests, slugs and order) as written there, with these changes:
 
 - **No user gates.** Where a phase ends at a gate the user confirms, you confirm it against the intent

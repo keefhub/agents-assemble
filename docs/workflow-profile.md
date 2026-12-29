@@ -61,11 +61,11 @@ changes; resolve it with `ls docs/features/<slug>`. No file name carries a date 
 
 | File | Written by | Committed |
 | --- | --- | --- |
-| `docs/requirements/<requirement-slug>.md` | `/help-discover-this` Mode A, `/agentic-discover` | yes |
+| `docs/requirements/<requirement-slug>.md` | `/agentic-discover` | yes |
 | `docs/requirements/<slug>-intent.md` | `/agentic-intent` | yes |
 | `docs/requirements/<slug>-acceptance.md` | `/agentic-accept` | yes |
 | `docs/requirements/<slug>-thermos.md` | `/agentic-run` (thermos stage) | yes |
-| `story.md` | `/help-discover-this` Mode B, `/agentic-discover` | yes |
+| `story.md` | `/agentic-discover` | yes |
 | `spec.md`, `impact.md` | `/spec-this` (five parts; `spec.md` §8 is the Step list) | yes |
 | `log.md` | rendered by `npm run factory -- complete <slug> --finish` (and `close`, `log` on demand) from `events.jsonl`, the DONE implementer/fix reports (decisions and deviations) and `.run-logs/<slug>/completion.md`; read by section: `## Decisions and deviations`, `## Completion` | yes |
 | `.run-logs/<slug>/` (step packets, gate output, review reports, briefs, `stop.md`, `completion.md`) | `npm run step:packet`, `npm run factory`, `/spec-this`, `/agentic-run`; `completion.md` by the `factory-orchestrator` | no (git-ignored) |
@@ -90,7 +90,7 @@ worker's brief is its agent definition in agents-assemble `agents/` (a repositor
 | Orchestrator (the chat session) | — | Starts a stage, hands over the slug, runs acceptance, thermos and the pull request of `/agentic-run`, updates the docs the workers cannot, decides every stop and blocker itself ([docs/factory/stop-routing.md](factory/stop-routing.md)), never asks the user after the intent read-back | Writes production code or tests; reads the spec or a diff |
 | Factory orchestrator | `factory-orchestrator` (Opus) | Runs `npm run factory` for one slug: `check-tree`, spec dispatches, `step` per task, `revise` on `BLOCKED`, `complete`, writes `completion.md`; never restores or deletes a file itself (`discard` does, by path) | Writes code, tests or specs; reads the story, spec, a packet or a diff; merges; pushes to a protected branch |
 | Spec writer | `pipeline-spec-writer` | Writes `spec.md` and `impact.md` from the story path; applies review findings from report paths; decides open questions itself and records them `[auto]`; revises the spec when a task is blocked on it | Rules against the story; commits |
-| Spec reviewers | `spec-codebase-verifier`, `spec-cold-reader` | The independent review of a spec, one round (`/enhance-this-spec` runs the same two, up to two rounds) | Edit files |
+| Spec reviewers | `spec-codebase-verifier`, `spec-cold-reader` | The independent review of a spec, one round | Edit files |
 | Test author | `pipeline-test-author` | Writes the failing tests for a Step's `E2E-` rows before any implementation | Writes production code |
 | Implementer | `pipeline-implementer` | Makes the locked tests pass to the Step's contract, making and reporting its own implementation choices; in fix mode, fixes named findings | Changes what a test checks, makes a product decision, runs the mechanical gate, commits |
 | Risk reviewer | `pipeline-risk-reviewer` | The one independent review of a high-tier task's diff, before it is committed (the conveyor's `step`) | Edit files; re-run typecheck, lint or the tests |
@@ -168,5 +168,5 @@ worry.
    `.claude/check-task.local.sh`) for the next two features, then re-evaluate.
 
 **Calibration.** `/thermos` on a finished branch is the independent measure of what these checks let
-through. Run it when you want that measure; the interactive pipeline does not run it, and an autonomous run
+through. Run it when you want that measure; `/spec-this` and `/do-this` on their own do not run it, and an autonomous run
 (`/ship-this`, `/agentic-run`) runs its two reviewers before the pull request.
