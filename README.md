@@ -344,7 +344,7 @@ Add the marketplace and enable the plugin in the repository's `.claude/settings.
 }
 ```
 
-Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 19 agents and the
+Everyone who opens the repository in Claude Code, cloud sessions included, gets the 20 skills, the 20 agents and the
 guard hook. `"model": "opus"` puts the chat session, the orchestrator, on Opus.
 
 To try it in one session without committing anything:
@@ -448,6 +448,12 @@ done you get one pull request with:
 | `/redesign-existing-projects` | Upgrades existing UI without breaking it, using the same ecommerce and company guides |
 | `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of components, flows and words; asks you for the colour scheme in a new project |
 
+**Security engagement**
+
+| Skill | What it does |
+| --- | --- |
+| `/pentest-this` | Drives an authorized penetration test through the already-connected ARTEX-CC (`artex`) MCP server: establishes engagement scope, runs the exploration loop, binds findings to evidence, generates the report; refuses to act outside `check_scope` |
+
 ### Agents
 
 | Agent | Model | Role |
@@ -471,6 +477,7 @@ done you get one pull request with:
 | `thermo-nuclear-code-quality-review-subagent` | Sonnet | The maintainability audit |
 | `pipeline-after-action-reviewer` | Sonnet | Reviews a finished run from its own records and suggests factory changes |
 | `code-search` | Haiku | Read-only lookups: where X is, who calls Y |
+| `pentest-reviewer-subagent` | Sonnet | Drives an authorized ARTEX-CC engagement against an in-scope target; acts on a live target, never outside `check_scope` |
 
 A repository can override any agent with its own `.claude/agents/<name>.md`, and the conveyor prefers that file. It
 must still name the model the station table sets ([src/factory/stations.ts](src/factory/stations.ts)), or the
@@ -665,8 +672,8 @@ When you change the pipeline:
 
 ```
 .claude-plugin/      plugin.json and marketplace.json (this repository is its own marketplace)
-skills/              the 19 skills
-agents/              the 19 agents (the plugin's, and the conveyor's workers)
+skills/              the 20 skills
+agents/              the 20 agents (the plugin's, and the conveyor's workers)
 hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json
 src/factory/         the conveyor CLI (TypeScript, run with tsx)
