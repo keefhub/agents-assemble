@@ -76,22 +76,24 @@ test("E2E-175: no skill dispatches a general-purpose subagent, and spec-traceabi
   expect(fs.existsSync(path.join(ROOT, "agents", "spec-traceability.md"))).toBe(false);
 });
 
-test("E2E-176: the manual skills are archived, not live, and no shipped text sends anyone to them", () => {
-  const archived = ["run-this", "help-discover-this", "enhance-this-spec"];
-  for (const name of archived) {
-    expect(fs.existsSync(path.join(ROOT, "skills", name)), `skills/${name}`).toBe(false);
-    expect(front(path.join(ROOT, "archive", "skills", name, "SKILL.md")).name).toBe(name);
-  }
-  expect(front(path.join(ROOT, "archive", "skills", "help-discover-this", "SKILL.md"))["disable-model-invocation"]).toBe("true");
+test("E2E-176: /help-discover-this runs only when the owner invokes it, and the skill table says so", () => {
+  expect(front(path.join(ROOT, "skills", "help-discover-this", "SKILL.md"))["disable-model-invocation"]).toBe("true");
+  const claude = fs.readFileSync(path.join(ROOT, "templates", "CLAUDE.workflow.md"), "utf8");
+  expect(claude).toMatch(/\| `help-discover-this` .*only when the owner invokes it/);
+});
+
+test("E2E-177: /run-this is archived, not live, and no shipped text sends anyone to it", () => {
+  expect(fs.existsSync(path.join(ROOT, "skills", "run-this"))).toBe(false);
+  expect(front(path.join(ROOT, "archive", "skills", "run-this", "SKILL.md")).name).toBe("run-this");
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { files: string[] };
   expect(pkg.files.filter((f) => f.startsWith("archive"))).toEqual([]);
-  expect(fs.readFileSync(path.join(ROOT, "README.md"), "utf8")).not.toMatch(/\| `\/(run-this|help-discover-this|enhance-this-spec)`/);
+  expect(fs.readFileSync(path.join(ROOT, "README.md"), "utf8")).not.toMatch(/\| `\/run-this`/);
   const offenders: string[] = [];
   const walk = (d: string): void => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (/\b(run-this|help-discover-this|enhance-this-spec)\b/.test(fs.readFileSync(p, "utf8"))) offenders.push(path.relative(ROOT, p));
+      else if (/\brun-this\b/.test(fs.readFileSync(p, "utf8"))) offenders.push(path.relative(ROOT, p));
     }
   };
   for (const d of ["skills", "agents", "templates", "hooks"]) walk(path.join(ROOT, d));

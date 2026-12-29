@@ -17,15 +17,15 @@ under the slice's row. Write no story.
 
 ## Write the story
 
-Follow [discovery-procedure.md Mode B](discovery-procedure.md) from phase 1, with these changes:
+Follow [help-discover-this Mode B](../../help-discover-this/SKILL.md) from phase 1, with these changes:
 
 - **The happy path** comes from the slice's goal and the intent lines it cites. There is no user to
   confirm it; check it against those lines instead.
 - **Sweep all ten categories** of
-  [EDGE-CASE-TAXONOMY.md](EDGE-CASE-TAXONOMY.md). Close every one
+  [EDGE-CASE-TAXONOMY.md](../../help-discover-this/references/EDGE-CASE-TAXONOMY.md). Close every one
   with scenarios or `N/A — <reason>`. You may not leave one unmentioned.
 - **Every candidate you would have asked the user about, you decide.** Take the simple, safe option for
-  this app (CLAUDE.md § Domain facts, hard rule 8 of the procedure). Record it as a numbered
+  this app (CLAUDE.md § Domain facts, rule 8 of `/help-discover-this`). Record it as a numbered
   `## Assumptions` line ending `[auto]`, or `[human: intent §N]` when the intent already rules it.
   An Assumption that removes or narrows a capability the intent names ends `[auto: narrows intent §N]`
   instead (the section that names it), and says what was narrowed; one that narrows a definition-of-done
@@ -35,16 +35,16 @@ Follow [discovery-procedure.md Mode B](discovery-procedure.md) from phase 1, wit
   asserts it from the outside. Every hard constraint that applies has at least one **negative**
   scenario (the thing that must not happen, and what the person sees instead).
 - **Respect the non-goals.** Anything the intent lists as a non-goal goes under `## Out of Scope`.
-- **Size** the story by the four tests of the procedure's Mode A phase 3. A story that needs more
+- **Size** the story by the four tests of `/help-discover-this` Mode A phase 3. A story that needs more
   than about seven scenarios or more than one new storage key or module boundary means the
   decomposition is wrong: reply `STOP slice too large: <why>`.
 - **Scenarios are business language only**, exactly as in
-  [FEATURE-FILE-TEMPLATE.md](FEATURE-FILE-TEMPLATE.md): no
+  [FEATURE-FILE-TEMPLATE.md](../../help-discover-this/references/FEATURE-FILE-TEMPLATE.md): no
   component, hook, file path, library, class, table, column or storage key; use the interface's own
   words from `Reference.md`.
 - **Output shape** is that template to the letter: title, one `gherkin` block, `## Assumptions`,
   `## Out of Scope`, `## Deferred`; an empty section is `None.`. Run the prose pass of
-  [UNSLOP.md](UNSLOP.md) over the three sections, never the Gherkin.
+  [UNSLOP.md](../../help-discover-this/references/UNSLOP.md) over the three sections, never the Gherkin.
 
 ## Index edits (append only)
 

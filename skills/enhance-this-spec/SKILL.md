@@ -3,8 +3,6 @@ name: enhance-this-spec
 description: "Review an existing /spec-this output (spec.md plus impact.md) through a diamond fan-out: one frozen packet, two isolated read-only reviewers dispatched through the conveyor (spec-codebase-verifier, spec-cold-reader), one reconciliation, then an in-place rewrite of spec.md — at most 2 rounds. /spec-this already runs one round of it, so invoke it directly only to re-review a spec that was edited afterwards. Not for creating a spec from scratch."
 ---
 
-**Archived.** Superseded by the review round inside `/spec-this`, which `/agentic-run` runs for every slice. Kept for reference; not installed as a live skill. Move it back under `skills/` to reinstate it.
-
 # /enhance-this-spec
 
 One diamond: a single divergence point (the frozen packet), two isolated reviewers, one convergence point (you). Everything below serves two properties:

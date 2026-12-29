@@ -28,13 +28,13 @@ One feature per invocation. Several features: run it once per feature, in order.
 | `pipeline-spec-writer` | The five-part spec (Scenarios, Decisions, Contract, Test rows, Steps), `impact.md`, the spec lint, and applying review findings | the story path and a mode |
 | `spec-codebase-verifier`, `spec-cold-reader` | The independent review, read-only, once | the packet paths and hashes |
 
-`npm run check:spec` does the id and coverage bookkeeping.
+`npm run check:spec` does the id and coverage bookkeeping. [`/enhance-this-spec`](../enhance-this-spec/SKILL.md) runs the same two reviewers, for up to two rounds, when you ask for a deeper review by hand.
 
 ## Procedure
 
 ### 1. Check the inputs
 
-`ls docs/features/<slug>`. No `story.md`: stop and offer `/ship-this "<feature>"` (its `/agentic-discover` stage writes the story); never write a story here. If the current branch is a protected branch (`protectedBranches` in `.claude/agents-assemble.json`; default `develop`, `main`, `master`), create `feat/<slug>` and work there. If `spec.md` already exists and this is not a revision, the feature is already specified: say so and go on to `/do-this`; never overwrite it silently.
+`ls docs/features/<slug>`. No `story.md`: stop and offer `/help-discover-this <slug>`; never write a story here. If the current branch is a protected branch (`protectedBranches` in `.claude/agents-assemble.json`; default `develop`, `main`, `master`), create `feat/<slug>` and work there. If `spec.md` already exists and this is not a revision, the feature is already specified: say so and go on to `/do-this`; never overwrite it silently.
 
 The writer looks facts up with `git ls-files`, `git grep`, `Grep` and by opening files; this repo has no codebase index, so every fact is read from the tree or from git.
 
@@ -52,7 +52,7 @@ Read its report:
 
 No script checks `impact.md`; the verifier checks every path, `file:line` citation, symbol and caller itself.
 
-Freeze the packet: `sha256sum` of `spec.md`, `impact.md`, `story.md` and the standing context, plus the spec's `Version` and `Date` (`head -n 12 spec.md`). Write the frozen packet's paths, hashes and version to `.run-logs/<slug>/briefs/review-packet.md`, then run `npm run factory -- dispatch spec-verify <slug> --brief .run-logs/<slug>/briefs/review-packet.md` and `npm run factory -- dispatch spec-cold-read <slug> --brief .run-logs/<slug>/briefs/review-packet.md`, one after the other (the conveyor runs one worker at a time). Each reviewer sees only the packet (no writer reasoning, no cross-visibility); dispatch both before reading either report. Reject a report that is missing, truncated, names the wrong role, echoes different hashes or a different spec version, or lacks its findings or its **Checked and sound** list, and re-dispatch only that reviewer from the original packet. Then run `sha256sum` on the packet files again: any change voids the round, so freeze and review again. The reports are `.run-logs/<slug>/reports/spec-verify-feature-a1.json` and `spec-cold-read-feature-a1.json`. Do not reconcile them yourself: that needs the spec in context, and the writer already has it.
+Freeze the packet: `sha256sum` of `spec.md`, `impact.md`, `story.md` and the standing context, plus the spec's `Version` and `Date` (`head -n 12 spec.md`). Write the frozen packet's paths, hashes and version to `.run-logs/<slug>/briefs/review-packet.md`, then run `npm run factory -- dispatch spec-verify <slug> --brief .run-logs/<slug>/briefs/review-packet.md` and `npm run factory -- dispatch spec-cold-read <slug> --brief .run-logs/<slug>/briefs/review-packet.md`, one after the other (the conveyor runs one worker at a time). Each reviewer sees only the packet (no writer reasoning, no cross-visibility; see [`../enhance-this-spec/SKILL.md`](../enhance-this-spec/SKILL.md) § Round procedure steps 2 and 3); reject a report that echoes the wrong hashes. The reports are `.run-logs/<slug>/reports/spec-verify-feature-a1.json` and `spec-cold-read-feature-a1.json`. Do not reconcile them yourself: that needs the spec in context, and the writer already has it.
 
 ### 4. Apply
 

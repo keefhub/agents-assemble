@@ -1,8 +1,9 @@
 # Factory design — 10. The overhaul
 
 Status: **decided** (2026-12-17); rulings O1–O4 below. Nothing below is built yet.
-Since then `/run-this`, `/help-discover-this` and `/enhance-this-spec` were archived under `archive/skills/`, which
-supersedes O4 and every mention of them below.
+Since then `/run-this` was archived under `archive/skills/` in favour of `/agentic-run`; every mention of it below is
+historical. `/help-discover-this` and `/enhance-this-spec` stay live (O4 stands): `/agentic-discover` and `/spec-this`
+depend on their procedure and review-round rules.
 
 ## Why
 

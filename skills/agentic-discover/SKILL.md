@@ -1,11 +1,11 @@
 ---
 name: agentic-discover
-description: "Turn a ready intent file (docs/requirements/<slug>-intent.md, from /agentic-intent) into an ordered set of vetted feature stories with no questions to the user: a decomposer subagent splits the goal into right-sized slices, one author subagent per slice sweeps the edge-case taxonomy and writes docs/features/<slice>/story.md, one reviewer checks that every definition-of-done line and hard constraint is covered, and the stories are indexed and committed. Every question an interactive discovery would ask is decided by the agent and tagged [auto]; anything the intent already rules is tagged [human]. Use when asked to discover, split or write stories for an autonomous run, or after /agentic-intent. Does not write code and does not spec or build (agentic-run does)."
+description: "Turn a ready intent file (docs/requirements/<slug>-intent.md, from /agentic-intent) into an ordered set of vetted feature stories with no questions to the user: a decomposer subagent splits the goal into right-sized slices, one author subagent per slice sweeps the edge-case taxonomy and writes docs/features/<slice>/story.md, one reviewer checks that every definition-of-done line and hard constraint is covered, and the stories are indexed and committed. Every question the interactive /help-discover-this would ask is decided by the agent and tagged [auto]; anything the intent already rules is tagged [human]. Use when asked to discover, split or write stories for an autonomous run, or after /agentic-intent. Does not write code and does not spec or build (agentic-run does)."
 ---
 
 # /agentic-discover
 
-Writes a decomposition document and one `story.md` per slice, indexed in `OVERVIEW.md` and the `CLAUDE.md` order table. The user is not asked anything. The intent file is the user's whole input. This session is only the orchestrator; every worker is a leaf subagent handed a path.
+The autonomous counterpart of [`/help-discover-this`](../help-discover-this/SKILL.md): same outputs (a decomposition document and one `story.md` per slice, indexed in `OVERVIEW.md` and the `CLAUDE.md` order table), but the user is not asked anything. The intent file is the user's whole input. This session is only the orchestrator; every worker is a leaf subagent handed a path.
 
 ```
 /agentic-discover <slug>        # <slug> = the intent file's slug; discover, or resume, the whole goal
@@ -22,11 +22,11 @@ docs/requirements/<slug>-intent.md
 ## Hard rules
 
 1. **No code, no dependency, no `.env`, no `AGENTS.md`.** The deliverable is documents. Never `git add -A`, `.`, or `commit -a`; stage explicit paths.
-2. **Never ask the user to decide.** Where [the procedure](references/discovery-procedure.md) would ask, the worker takes the simple option for this app (the size and users CLAUDE.md § Domain facts gives; no design for heavy concurrency, large data sets, multi-tenancy, SSO or compliance-grade audit), writes the decision down, and tags it `[auto]`. A decision the intent file already makes is tagged `[human: intent §N]` and is never overridden.
+2. **Never ask the user to decide.** Where `/help-discover-this` would ask, the worker takes the simple option for this app (the size and users CLAUDE.md § Domain facts gives; no design for heavy concurrency, large data sets, multi-tenancy, SSO or compliance-grade audit), writes the decision down, and tags it `[auto]`. A decision the intent file already makes is tagged `[human: intent §N]` and is never overridden.
 3. **The intent is the ceiling and the floor.** Every slice cites the intent line it serves and nothing is built that no line asks for; every definition-of-done line and every hard constraint is covered by at least one scenario. Non-goals are never built, even partly.
 4. **Pre-approved decisions are the whole safety boundary.** A slice that needs a new dependency, environment variable name, external service or any other choice that intent §4 does not approve is **BLOCKED**: recorded in the decomposition document with what it needs, its story is not written, and so is no story that depends on it. Never approve it on the intent's behalf.
 5. **A conflict with `OVERVIEW.md` §2 or §3, or with the intent's own hard constraints, stops the run.** Write what was found into the decomposition document, commit nothing else, and report. Standing context is never overridden silently.
-6. **Business language only in scenarios** (no component, hook, file path, library, class, table, column or storage key in a step).
+6. **Business language only in scenarios**, as in `/help-discover-this` (no component, hook, file path, library, class, table, column or storage key in a step).
 7. **Every worker is a conveyor station** (`npm run factory -- dispatch <station> …`: `decompose`, `story-write`, `story-review`; agents and tools in `node_modules/agents-assemble/src/factory/stations.ts`), handed paths, never pasted text, and this session never reads a story. It reads only the report's `summary` line (`.run-logs/<slug or slice>/reports/<station>-<goal|feature>-a<N>.json`), which the conveyor prints. Every worker is Sonnet, and its tokens are in the event log.
 8. **One author per slice, never two slices in one context.** Authors run one after another, because they append to the same index files.
 9. **Protected branches** (`protectedBranches` in `.claude/agents-assemble.json`): never commit to them. On one, create `feat/<slug>` first.

@@ -1,6 +1,6 @@
 ---
 name: spec-codebase-verifier
-description: Read-only reviewer for a /spec-this output. Checks every "change / extend / already landed / reuse existing" claim in the spec and impact.md against the real repository. Dispatched by /spec-this; never edits anything.
+description: Read-only reviewer for a /spec-this output. Checks every "change / extend / already landed / reuse existing" claim in the spec and impact.md against the real repository. Dispatched by /enhance-this-spec; never edits anything.
 tools: Read, Grep, Glob, Bash, StructuredOutput
 model: sonnet
 ---

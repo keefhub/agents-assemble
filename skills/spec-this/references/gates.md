@@ -1,7 +1,7 @@
 # Review criteria
 
 What a finished spec must meet. The writer checks it before reporting; `spec-codebase-verifier` and `spec-cold-reader`
-(the two reviewers `/spec-this` dispatches once) judge against the same list. A criterion
+(the two reviewers `/spec-this` dispatches once) and `/enhance-this-spec` judge against the same list. A criterion
 changes here or nowhere. `npm run check:spec -- <slug>` checks the mechanical ones (marked **lint**); the reviewers
 spend their round on the rest.
 

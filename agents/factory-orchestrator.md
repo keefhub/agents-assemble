@@ -34,7 +34,7 @@ Without `local`, `step`, `revise` and `complete --verify` take `--pr` and the st
 
 ## Spec stage, only if `spec.md` is missing
 
-No `story.md` either: report REFUSED (the caller offers `/ship-this "<feature>"`, whose `/agentic-discover` stage writes the story). Otherwise follow `node_modules/agents-assemble/skills/spec-this/SKILL.md` steps 2 to 5 as written: you are the orchestrator it speaks of. Where it says to put a question to the user (the writer's `STATUS: BLOCKED`), run stop `spec-blocked` with the writer's report as `--detail` instead. Do not restate or shorten those steps.
+No `story.md` either: report REFUSED (the caller offers `/help-discover-this`). Otherwise follow `node_modules/agents-assemble/skills/spec-this/SKILL.md` steps 2 to 5 as written: you are the orchestrator it speaks of. Where it says to put a question to the user (the writer's `STATUS: BLOCKED`), run stop `spec-blocked` with the writer's report as `--detail` instead. Do not restate or shorten those steps.
 
 ## Build stage
 

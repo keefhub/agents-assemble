@@ -32,8 +32,10 @@ uses `docs/` instead and never touches them.
 | -------------------------------------------------------------------------- | -------------------- |
 | A feature in plain words, one short interview, then hands-off to a reviewed pull request | `ship-this` |
 | A goal stated once, run hands-off to one pull request                       | `agentic-intent` → `agentic-discover` → `agentic-run` |
-| One story → `spec.md` + `impact.md` (run by `agentic-run` for each slice)   | `spec-this`          |
-| Build a spec's tasks (run by `agentic-run` for each slice)                  | `do-this`            |
+| A plain-language feature ask to split and give edge cases, with the user    | `help-discover-this` (only when the owner invokes it by name; never picked by default) |
+| One story → `spec.md` + `impact.md` (run by `agentic-run` for each slice, or on its own after `help-discover-this`) | `spec-this` |
+| Build a spec's tasks (run by `agentic-run` for each slice, or on its own after `spec-this`) | `do-this` |
+| Re-review a spec that was edited by hand                                    | `enhance-this-spec`  |
 | Check an autonomous goal's definition of done                               | `agentic-accept`     |
 | Optional read-only audit of a branch (bugs + security; maintainability)     | `thermos`            |
 
@@ -108,19 +110,21 @@ The chat session orchestrates; leaf subagents do the work. Roles and the escalat
       pull request                        one pull request into the base branch; a human merges
 ```
 
-Outside the main line, `/thermos` also audits any branch on request.
+Outside the main line: `/help-discover-this` writes a story manually, with the owner brainstorming edge cases
+(spec and build then run directly, `/spec-this <slug>` then `/do-this <slug>`); `/enhance-this-spec` re-reviews a
+spec that was edited by hand; `/thermos` audits any branch on request.
 
-- **`/agentic-discover`** is the only way a new `story.md` gets written, from a ready intent file; the default way in is `/ship-this`. Never hand-author a story, and never run `/spec-this` against a prose requirement. It never writes code.
+- **`/help-discover-this`** is the only interactive way a new `story.md` gets written, and it runs only when the owner invokes it by name (`disable-model-invocation`); the default way in is `/ship-this`. Never hand-author a story, and never run `/spec-this` against a prose requirement. It never writes code or commits. When a story is vetted, run `/spec-this <slug>` then `/do-this <slug>` directly. The other way a story gets written is `/agentic-discover`, which works from a ready intent file (see Autonomous runs).
 - **`/agentic-run`** chooses the next stage from what is on disk (no `spec.md` → the spec stage; a spec with no `docs(<slug>): mark implementation complete` commit → the build stage; then acceptance, the thermos review and the pull request), and opens one pull request into the base branch. It never merges. `local` turns pushing and the pull request off. `/spec-this` and `/do-this` can also be run on their own.
 - **`/spec-this`** hands the story path to the `pipeline-spec-writer` subagent, which writes `spec.md` (five parts: Scenarios, Decisions, Contract, Test rows, Steps; about 5,000 words, `check:spec` fails it above 7,500) + `impact.md` (§8 is the Step list). The orchestrator then dispatches two read-only reviewers, once, and hands their reports back to the writer as paths. Thin features (≤2 scenarios, no new storage key or module boundary) get a short note and no review.
 - **`/do-this`** starts the `factory-orchestrator` agent, which builds the whole feature on the conveyor, task by task. Per task `npm run factory -- step` writes the packet, has the test author write failing tests, checks they fail, has the implementer make them pass, runs the mechanical gate (`npm run check:task`) and commits; a failed task stops with a draft pull request, and a blocked one goes to `npm run factory -- revise` (at most two spec revisions, then a stop). A risk reviewer reviews a task before its commit only when its Step says `Risk: high` or the task escalated. `npm run factory -- complete` then runs the build and **the feature's own e2e spec** (never the full suite) and one feature review, each with at most one completion fix that may change the Files of any Step of the slice, and ends with the `mark implementation complete` commit. It needs a clean working tree. The limits and the stop tokens are in code (agents-assemble `src/factory/`), documented command by command in `node_modules/agents-assemble/docs/factory/conveyor.md`.
-- **Four checks, no more:** locked tests, the mechanical gate, the risk review of a high-risk task, and the feature review (the profile § Gate risk tiers). `/thermos` is a deeper review: `/agentic-run` runs it before its pull request, and you can run it on any branch.
+- **Four checks, no more:** locked tests, the mechanical gate, the risk review of a high-risk task, and the feature review (the profile § Gate risk tiers). `/thermos` and `/enhance-this-spec` are deeper reviews you run by hand when you want one; an autonomous run (`/ship-this`, `/agentic-run`) also runs the thermos review itself before its pull request.
 - **Decisions are recorded, not asked.** The spec writer tags each question it settled `[auto]` in the spec's Decisions; audit them with `grep -rn '\[auto' docs/features/`. A decision that narrows a capability the intent or story names is tagged `[auto: narrows …]` and listed first in the pull request; one that narrows the definition of done stops the build for the owner ([decisions.md](node_modules/agents-assemble/docs/factory/decisions.md)). A decision never drops or weakens a scenario of the story. A user's ruling is recorded as `[human]`.
 - **E2E is the feature's own spec only.** Behavioural checks are Playwright tests in `e2e/<slug>.spec.ts` (`E2E-NN:` titles) against the built site. Run `npx playwright test e2e/<slug>.spec.ts` at feature completion and before pushing. The full suite (`npm run test:e2e`) is optional, on request, and never in CI. `compiler` and `manual` checks cover the rest; `manual` ones are reported as pending.
 
 ## Implementation order
 
-Populated by `/agentic-discover` as features are added — keep it in sync with `docs/features/OVERVIEW.md` §4.
+Populated by `/help-discover-this` and `/agentic-discover` as features are added — keep it in sync with `docs/features/OVERVIEW.md` §4.
 
 | Order | Feature story | Why it goes here |
 | ----- | ------------- | ---------------- |
