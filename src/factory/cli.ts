@@ -2,6 +2,7 @@
 // line `FACTORY: <command> <OK|REFUSED|FAIL> <reason>`; exit 0 on OK, 1 on FAIL, 2 on REFUSED, 3 on BLOCKED.
 // Station table: stations.ts; report and event shapes: schemas/; details: docs/factory/conveyor.md.
 
+import { cmdAffected } from "./affected";
 import { cmdBrief } from "./brief";
 import { cmdComplete } from "./complete";
 import { cmdDecisions } from "./decisions";
@@ -31,6 +32,7 @@ const HELP = `usage: npm run factory -- <command>
   complete <slug> --finish [--no-push]
   check-tree <slug>
   discard <slug> <N|current>
+  affected <path>... | --slug <slug> [--check]
   log <slug>
   brief <slug>
   design <goal> [--pr] [--no-push]
@@ -50,7 +52,7 @@ function main(argv: string[]): number {
       return refuse("no-command");
     }
     process.chdir(repoRoot());
-    const run = { dispatch: cmdDispatch, red: cmdRed, gate: cmdGate, commit: cmdCommit, close: cmdClose, step: cmdStep, stop: cmdStop, revise: cmdRevise, complete: cmdComplete, "check-tree": cmdCheckTree, discard: cmdDiscard, log: cmdLog, brief: cmdBrief, design: cmdDesign, "design-lint": cmdDesignLint, "design-adds": cmdDesignAdds, decisions: cmdDecisions, "review-run": cmdReviewRun, "thermos-fix": cmdThermosFix }[command];
+    const run = { dispatch: cmdDispatch, red: cmdRed, gate: cmdGate, commit: cmdCommit, close: cmdClose, step: cmdStep, stop: cmdStop, revise: cmdRevise, complete: cmdComplete, "check-tree": cmdCheckTree, discard: cmdDiscard, affected: cmdAffected, log: cmdLog, brief: cmdBrief, design: cmdDesign, "design-lint": cmdDesignLint, "design-adds": cmdDesignAdds, decisions: cmdDecisions, "review-run": cmdReviewRun, "thermos-fix": cmdThermosFix }[command];
     if (run === undefined) {
       say(HELP);
       return refuse("unknown-command");

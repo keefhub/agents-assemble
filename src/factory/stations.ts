@@ -3,7 +3,7 @@
 // Opus/Sonnet/Haiku rule is enforced by code, not remembered.
 
 export type Tier = "opus" | "sonnet" | "haiku";
-export type ReportKind = "spec-report" | "test-report" | "implement-report" | "review-report" | "search-report" | "run-review-report";
+export type ReportKind = "spec-report" | "test-report" | "implement-report" | "review-report" | "search-report" | "run-review-report" | "diagnosis-report";
 
 export type Station = {
   agent: string; // .claude/agents/<agent>.md
@@ -23,7 +23,7 @@ export type Station = {
 const READ = ["Read", "Grep", "Glob"];
 const GIT_READ = ["Bash(git log *)", "Bash(git show *)", "Bash(git diff *)", "Bash(git status *)", "Bash(git grep *)", "Bash(ls *)", "Bash(wc *)", "Bash(find *)"];
 const READ_ONLY = [...READ, ...GIT_READ];
-const SPEC_WRITE = [...READ, "Edit(docs/features/**)", "Write(docs/features/**)", "Bash(npm run check:spec*)", ...GIT_READ];
+const SPEC_WRITE = [...READ, "Edit(docs/features/**)", "Write(docs/features/**)", "Bash(npm run check:spec*)", "Bash(npm run factory -- affected*)", ...GIT_READ];
 
 // `{goal}` in a tool entry is the goal's slug, filled in at dispatch: a goal-level worker may write its own files and no others.
 const DESIGN_WRITE = [...READ, "Edit(docs/requirements/{goal}-design.md)", "Write(docs/requirements/{goal}-design.md)", "Edit(docs/factory/extension-points.md)", "Write(docs/factory/extension-points.md)", "Bash(npm run factory -- design-lint*)", ...GIT_READ];
@@ -55,6 +55,18 @@ export const STATIONS: Record<string, Station> = {
   },
   implement: { agent: "pipeline-implementer", tier: "sonnet", maxTurns: 80, permission: "acceptEdits", tools: [...READ, "Edit", "Write", "Bash"], report: "implement-report", needsStep: true },
   fix: { agent: "pipeline-implementer", tier: "sonnet", maxTurns: 50, permission: "acceptEdits", tools: [...READ, "Edit", "Write", "Bash"], report: "implement-report", needsStep: true },
+  // Asked before a failing test is acted on (diagnose.ts): why it fails and what to do next. Read-only.
+  diagnose: { agent: "pipeline-diagnoser", tier: "sonnet", maxTurns: 40, permission: "dontAsk", tools: READ_ONLY, report: "diagnosis-report", needsStep: true },
+  "test-update": {
+    agent: "pipeline-test-author",
+    tier: "sonnet",
+    maxTurns: 40,
+    permission: "acceptEdits",
+    tools: [...READ, "Edit(e2e/**)", "Write(e2e/**)", "Bash(npx playwright test*)", "Bash(npm run -s verify*)", ...GIT_READ],
+    report: "test-report",
+    needsStep: true,
+    promptLine: "Change only the old tests the brief names, each as it says (your instructions: Changing an old test). The code is already written: write no new test and leave every other test as it is.",
+  },
   "risk-review": { agent: "pipeline-risk-reviewer", tier: "sonnet", maxTurns: 40, permission: "dontAsk", tools: READ_ONLY, report: "review-report", needsStep: true, inputBrief: true },
   "feature-review": { agent: "pipeline-feature-reviewer", tier: "sonnet", maxTurns: 60, permission: "dontAsk", tools: READ_ONLY, report: "review-report", needsStep: false, inputBrief: true },
   "thermos-bugs": { agent: "thermo-nuclear-review-subagent", tier: "sonnet", maxTurns: 40, permission: "dontAsk", tools: READ_ONLY, report: "review-report", needsStep: false, scope: "goal" },

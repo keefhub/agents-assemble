@@ -57,6 +57,10 @@ not ask) and reports `BLOCKED` only for a stop condition.
   the slice, every non-test `add` path is in its `Adds:`.
 - **lint** No open-decision wording (choose, decide, or similar, as appropriate, TBD).
 - **lint** A Verify that runs several spec files passes `--workers=1`.
+- **lint** Every line of a Step's `Retires` names a test the last commit declares, in a file of the Step's Files, and a
+  Decision of this spec. The Decision really says the opposite of what the test checks.
+- **lint** (warning) Every older e2e spec the Steps' changed files can break (`factory affected --slug <slug>`) is named
+  in `spec.md` or `impact.md`.
 - Steps are ordered: a Step depends only on earlier ones.
 - Read with only the packet (Decisions, Contract, the Step, its rows), a capable implementer can build the Step
   without a product choice. Files cover everything it must touch.

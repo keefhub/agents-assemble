@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["status", "summary", "failures"],
+  "properties": {
+    "status": { "enum": ["DONE", "BLOCKED"] },
+    "summary": { "type": "string", "minLength": 1 },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["test", "file", "action", "why", "instructions"],
+        "properties": {
+          "test": { "type": "string", "minLength": 1 },
+          "file": { "type": "string", "minLength": 1 },
+          "action": { "enum": ["fix-code", "replace-test", "remove-test", "repair-test", "revise-spec", "rerun"] },
+          "why": { "type": "string", "minLength": 1 },
+          "decision": { "type": "string" },
+          "instructions": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -31,7 +31,10 @@ import {
 } from "./lib";
 import { checkDesignSpec, designFor, type DesignRef } from "./designModel";
 import { writeGuards, type GuardKind } from "./guards";
+import { lockDir, lockTests } from "./locks";
 import { logPath, writeLog } from "./log";
+import { isE2ePath, oldTestFiles } from "./oldTests";
+import { declares, testBlocks } from "./testChecks";
 import { inManifest, isFixStepTitle, listSteps, readStep, specHash, specPath } from "./spec";
 import { loadConfig } from "./config";
 
@@ -188,6 +191,18 @@ export function cmdRed(args: string[]): string {
     }
   }
 
+  // An old test the Step retires must be gone under its old title: a title the last commit holds is never judged below, so a
+  // replacement that kept it would pass red unseen.
+  const kept = info.retires.filter((t) => fs.existsSync(t.file) && declares(fs.readFileSync(t.file, "utf8"), t.title));
+  if (kept.length > 0) {
+    for (const t of kept) say(`STILL THERE: ${t.file} "${t.title}": ${t.action === "remove" ? "remove it" : "give its replacement a new title that says what it checks now"} (${t.decision})`);
+    appendEvent({ type: "red", slug, step, outcome: "fail", detail: `${kept.length} retired test(s) unchanged` });
+    return fail(`retired-test-unchanged ${kept.map((t) => t.title).join("; ").slice(0, 300)}`);
+  }
+
+  // The test author cannot delete a file: one whose last test was retired goes here.
+  for (const f of new Set(info.retires.map((t) => t.file))) if (fs.existsSync(f) && testBlocks(fs.readFileSync(f, "utf8")).tests.length === 0) fs.rmSync(f);
+
   const passing: string[] = [];
   const guards: string[] = [];
   const guardList: { title: string; file: string; passedAtRed: boolean; kind: GuardKind }[] = [];
@@ -259,7 +274,8 @@ export function cmdRed(args: string[]): string {
     else if (r.status === 0 && hereNonGuard > 0) unproven.push(`exit 0 although every new test should fail: ${cmd}`);
   }
   writeGuards(slug, step, guardList); // the reviews judge each one
-  if (ran === 0 && unproven.length === 0) unproven.push("no new test ran (every test that ran already existed in HEAD)");
+  // A Step may do no more in e2e/ than remove old tests; the gate still asks for every row the Step names.
+  if (ran === 0 && unproven.length === 0 && info.retires.length === 0) unproven.push("no new test ran (every test that ran already existed in HEAD)");
   if (existing > 0) say(`regression checks (existing tests, not judged): ${existing}`);
   for (const t of regression) say(`WARNING regression check did not pass: ${t}`);
   if (misused.length > 0) {
@@ -281,6 +297,8 @@ export function cmdRed(args: string[]): string {
     return fail(`red-not-proven ${unproven.join("; ").slice(0, 300)}`);
   }
   for (const g of guards) say(`guard (already true): ${g}`);
+  lockTests(slug, step); // from here the gate holds every test to what it checks now
+  writeFileDeep(redPath(slug, step), JSON.stringify({ failingBefore: regression }, null, 2) + "\n"); // a later diagnosis is told
   if (failingNonGuard === 0) {
     say("every new test is a guard; nothing proves the change");
     appendEvent({ type: "red", slug, step, outcome: "pass", detail: `guards-only; ${guards.length} guard(s); spec=${specHash(slug) ?? "none"}` });
@@ -289,6 +307,9 @@ export function cmdRed(args: string[]): string {
   appendEvent({ type: "red", slug, step, outcome: "pass", detail: `${ran - guards.length} failing new${guards.length > 0 ? `, ${guards.length} guard(s)` : ""}; spec=${specHash(slug) ?? "none"}` });
   return `every new test fails (${ran} new test(s)${guards.length > 0 ? `, ${guards.length} guard(s) already true` : ""}${existing > 0 ? `, ${existing} regression check(s) ignored` : ""})`;
 }
+
+/** What the red check saw of the older tests it ran: the ones that failed before the Step had any code. */
+export const redPath = (slug: string, step: number): string => path.join(runDir(slug), `red-${step}.json`);
 
 // ---- gate ---------------------------------------------------------------------------------------------------------
 
@@ -308,7 +329,7 @@ function designGate(slug: string, design: DesignRef | null): string[] {
 }
 
 export function cmdGate(args: string[]): string {
-  const p = parseArgs(args, [], ["completion-fix"]);
+  const p = parseArgs(args, ["also-run"], ["completion-fix"]);
   const slug = checkSlug(p.positional[0]);
   const step = checkStep(p.positional[1]);
   const design = designFor(slug); // two designs naming one slice: refused before anything runs
@@ -334,6 +355,15 @@ export function cmdGate(args: string[]): string {
   // A completion fix may change the Files of any Step of the slice: check:task then takes every Step's Files as the manifest.
   delete checkEnv.CHECK_SLICE_MANIFEST;
   if (p.bools.has("completion-fix")) checkEnv.CHECK_SLICE_MANIFEST = "1";
+  // The lock, the old tests changed on purpose (the Step's Retires, and what a diagnosis had changed) and the specs to run besides the Step's own.
+  const locked = !p.bools.has("completion-fix") && fs.existsSync(lockDir(slug, step));
+  const changedByDiagnosis = oldTestFiles(slug, step);
+  const retired = [...new Set([...(readStep(slug, step)?.retires ?? []).map((t) => t.file), ...changedByDiagnosis])];
+  const alsoRun = [...(p.flags["also-run"] ?? "").split(","), ...changedByDiagnosis].filter((f) => isE2ePath(f) && /\.spec\.ts$/.test(f) && fs.existsSync(f));
+  checkEnv.CHECK_LOCKED_DIR = locked ? lockDir(slug, step) : "";
+  checkEnv.CHECK_OLD_TESTS = retired.filter(isE2ePath).join(" ");
+  checkEnv.CHECK_ALSO_RUN = [...new Set(alsoRun)].join(" ");
+  if (retired.length > 0) checkEnv.CHECK_ESCALATE = [process.env.CHECK_ESCALATE, "old-test-changed"].filter(Boolean).join(",");
   const run = sh("npm", ["run", "-s", "check:task", "--", slug, String(step)], { timeout: 90 * 60_000, env: checkEnv });
   const output = (run.stdout ?? "") + (run.stderr ?? "");
   say(output.trimEnd());
@@ -415,7 +445,7 @@ export function cmdCommit(args: string[]): string {
   // The same set src/sh/check-task.sh accepts (its MANIFEST block): the Step's Files, the lockfile that goes with
   // package.json, the feature's spec and impact, and the three standing docs the orchestrator may update. Plus what
   // the conveyor adds: the e2e files the Step names and the slug's bookkeeping.
-  const allowed = [...manifest, ...stepInfos.flatMap((i) => i.named), ...bookkeeping(slug), `docs/features/${slug}/spec.md`, `docs/features/${slug}/impact.md`, ...docEdits()];
+  const allowed = [...manifest, ...stepInfos.flatMap((i) => i.named), ...oldTestFiles(slug, step), ...bookkeeping(slug), `docs/features/${slug}/spec.md`, `docs/features/${slug}/impact.md`, ...docEdits()];
   if (manifest.includes("package.json")) allowed.push("package-lock.json");
   const changed = [...new Set(changedPaths())];
   // A goal's events file is the conveyor's own log (thermos-fix and design write it while a Step runs): it rides along.

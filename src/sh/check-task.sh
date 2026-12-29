@@ -21,7 +21,8 @@
 #   changed paths outside the Step's Files manifest (plus package-lock.json when package.json is listed,
 #     the feature's spec.md/impact.md, and CLAUDE.md, Reference.md and the profile, which are only
 #     warned about because the orchestrator edits them)
-#   a staged (locked) test file edited afterwards in what it checks: its test titles, or its assertions (each
+#   a locked test file edited afterwards in what it checks. The lock is the copy `factory red` made (CHECK_LOCKED_DIR; a test
+#     file with no copy is held to HEAD), or the index for a test file that was staged. What it checks: its test titles, or its assertions (each
 #     matcher with its expected value, `.toHaveText("Lamp")`, `.not.toBeVisible()`). A change only to how it runs (a
 #     wait, a selector, a fixture) passes, with a LOCKED warning and the escalation `locked-test-edited`, so the risk
 #     reviewer sees it
@@ -54,6 +55,10 @@
 #                    (e.g. "implementer-deviation,attempt-2"); they are appended to ESCALATE.
 #                    The CHECK_ESCALATE environment variable is the same thing; the argument exists
 #                    so the gate is a single `npm` command with no environment to set
+#   CHECK_LOCKED_DIR  the conveyor's copy of the Step's tests as the red check left them (empty: no lock but the index)
+#   CHECK_OLD_TESTS   old test files changed on purpose (the Step's Retires, or a diagnosis): they join the manifest, and a title in
+#                    them may carry another feature's E2E- id
+#   CHECK_ALSO_RUN    e2e spec files to run besides the Step's own commands
 #   CHECK_SKIP_RUN=1 TEST FIXTURES ONLY. Skips typecheck, lint, build and the Step's single-test
 #                    commands, so the grep, manifest and tier logic can run without node_modules. A run with it set proves nothing about the code. It
 #                    prints a NOTE line, and /do-this must never set it.
@@ -199,6 +204,8 @@ if [ "${CHECK_SLICE_MANIFEST:-0}" = 1 ]; then
       | sed -E 's/^[[:space:]]+-[[:space:]]+(add|change|delete|remove)[[:space:]]+`?([^` ]+)`?.*/\1\t\2/')
   done < <(grep -oE '^### Step [0-9]+' "$spec" | grep -oE '[0-9]+' | sort -un)
 fi
+read -r -a old_tests <<< "${CHECK_OLD_TESTS:-}"
+is_old_test() { local o; for o in "${old_tests[@]}"; do [ "$1" = "$o" ] && return 0; done; return 1; }
 [ "${#manifest[@]}" -gt 0 ] || { echo "Step $step lists no files under Files"; final FAIL high "no-manifest"; }
 
 risk_line="$(field_of risk | head -n1 | sed -E 's/^- \*\*Risk:\*\*[[:space:]]*//')"
@@ -268,6 +275,11 @@ runs=0
 # the Step's own single-test commands, from backticked spans of its Verify lines
 grep -oE '`[^`]+`' <<< "$(field_of verify)" | sed -E 's/^`//; s/`$//' \
   | grep -E '^(npx playwright|npm run build && npx playwright)' | awk '!seen[$0]++' > "$tmp/single.txt"
+# Specs the conveyor adds: an old test that was changed on purpose, or one the implementer says its code contradicts. A
+# file one of the commands above runs whole is not run twice.
+for f in ${CHECK_ALSO_RUN:-}; do
+  grep -vE -- ' (-g|--grep)' "$tmp/single.txt" | grep -qF -- "$f" || echo "npx playwright test $f" >> "$tmp/single.txt"
+done
 
 if [ "${CHECK_SKIP_RUN:-0}" = 1 ]; then
   echo "NOTE CHECK_SKIP_RUN=1: typecheck, lint, build and the Step's single-test commands were NOT run. Test fixtures only; /do-this must never set this."
@@ -318,7 +330,7 @@ manifest_has() { local m; for m in "${manifest[@]}"; do [ "$m" = "$1" ] && retur
 outside=()
 doc_edits=()
 for p in "${changed[@]}"; do
-  if in_manifest "$p"; then continue; fi
+  if in_manifest "$p" || is_old_test "$p"; then continue; fi
   case "$p" in
     package-lock.json) manifest_has package.json && continue ;;
     "docs/features/$slug/spec.md"|"docs/features/$slug/impact.md") continue ;;
@@ -349,17 +361,32 @@ checks_of() {
 }
 locked_bad=0
 locked_edited=0
+hold() { # <test file> <file with its locked text>
+  cmp -s "$2" "$1" && return
+  if [ ! -f "$1" ]; then fail LOCKED "$1 is a locked test and has been deleted since"; locked_bad=1; return; fi
+  if [ "$(checks_of < "$2")" != "$(checks_of < "$1")" ]; then
+    fail LOCKED "$1 is a locked test and its titles or assertions changed since (only how it runs may change)"; locked_bad=1
+  else
+    warn LOCKED "$1 changed how it runs; its titles and assertions are unchanged (the implementer's report gives the reason)"; locked_edited=1
+  fi
+}
+lock_dir="${CHECK_LOCKED_DIR:-}"
+locked_files() { # every changed test file, and every one the lock holds a copy of
+  { [ "${#changed[@]}" -gt 0 ] && printf '%s\n' "${changed[@]}"
+    [ -n "$lock_dir" ] && (cd "$lock_dir" 2> /dev/null && find . -type f | sed 's|^\./||')
+    git diff --cached --name-only 2> /dev/null; } | sort -u
+}
 while IFS= read -r f; do
   [ -n "$f" ] && is_test "$f" || continue
-  git diff --quiet -- "$f" && continue
-  if [ ! -f "$f" ]; then fail LOCKED "$f was staged as a locked test and has been deleted since"; locked_bad=1; continue; fi
-  if [ "$(git show ":$f" | checks_of)" != "$(checks_of < "$f")" ]; then
-    fail LOCKED "$f was staged as a locked test and its titles or assertions changed since (only how it runs may change)"; locked_bad=1
-  else
-    warn LOCKED "$f changed how it runs; its titles and assertions are unchanged (the implementer's report gives the reason)"; locked_edited=1
+  if [ -n "$lock_dir" ] && [ -f "$lock_dir/$f" ]; then hold "$f" "$lock_dir/$f"
+  elif ! git diff --cached --quiet -- "$f" && git show ":$f" > "$tmp/locked.txt" 2> /dev/null; then hold "$f" "$tmp/locked.txt"
+  elif [ -n "$lock_dir" ] && git show "HEAD:$f" > "$tmp/locked.txt" 2> /dev/null; then
+    # No copy, so the file was as HEAD has it when the lock was made, or an old test was removed on purpose.
+    { [ ! -f "$f" ] && is_old_test "$f"; } || hold "$f" "$tmp/locked.txt"
   fi
-done < <(git diff --cached --name-only 2>/dev/null)
-[ "$locked_bad" -eq 0 ] && [ "$locked_edited" -eq 0 ] && pass LOCKED "no staged test file edited after staging"
+done < <(locked_files)
+if [ -z "$lock_dir" ] && git diff --cached --quiet; then skip LOCKED "no lock was made (a completion fix, or a Step that writes no test)"
+elif [ "$locked_bad" -eq 0 ] && [ "$locked_edited" -eq 0 ]; then pass LOCKED "no locked test changed since the red check"; fi
 
 # ---- silenced checks --------------------------------------------------------------------------
 silenced="$(added_in '\\.(ts|tsx|js|jsx|mjs|cjs)$' | grep -E '@ts-ignore|@ts-expect-error|@ts-nocheck|eslint-disable|\.skip\(|\.only\(|\.fixme\(|(^|[^A-Za-z0-9_])xit\(|(^|[^A-Za-z0-9_])xdescribe\(' || true)"
@@ -384,10 +411,12 @@ else
     if [ "$found" -eq 0 ]; then fail E2E "$id is named by the Step but no test titled '$id:' (or '$id [tag]:') is in ${manifest_tests[*]}"; e2e_bad=1; fi
   done < "$tmp/named.txt"
   for t in "${manifest_tests[@]}"; do
+    # A replaced old test keeps the id of the feature that wrote it.
+    is_old_test "$t" && git show "HEAD:$t" 2> /dev/null | expand_ids > "$tmp/head-ids.txt" || : > "$tmp/head-ids.txt"
     while IFS= read -r l; do
       [ -n "$l" ] || continue
       for id in $(echo "${l#*$'\t'}" | grep -oE "[\"'\`]E2E-[0-9]+( \[[A-Za-z]+\])?:" | grep -oE 'E2E-[0-9]+'); do
-        grep -qx "$id" "$tmp/named.txt" || { fail E2E "added title in $t carries $id, which the Step does not name"; e2e_bad=1; }
+        grep -qx "$id" "$tmp/named.txt" || grep -qx "$id" "$tmp/head-ids.txt" || { fail E2E "added title in $t carries $id, which the Step does not name"; e2e_bad=1; }
       done
     done < <(awk -F'\t' -v f="$t" '$1 == f' "$tmp/added.tsv")
   done

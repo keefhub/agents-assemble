@@ -26,7 +26,7 @@ to `npm run factory -- revise` first, as before.
 | Stop | The orchestrator's decision |
 | --- | --- |
 | `feature-review-failed`, `completion-e2e-failed`, `completion-fix-failed` | Add one fix Step for each blocking finding or failure with `npm run factory -- thermos-fix <goal> <id> --kind bug\|structure --brief <ruling> --files <paths> --pr`. Outside a goal, use `revise <slice> --brief <ruling>` to add a fix Step, then `step` and `complete`. |
-| `task-failed-twice`, `risk-review-failed`, `tests-not-red`, `red-not-proven`, `tests-pass-before-code`, `tests-do-not-typecheck`, `regression-tag-misused`, `mech-fail` | Rule on the cause (the plan, the Step's Files, a wrong test row) through `revise <slice> --brief <ruling>`. If the plan was right, run `discard <slice> current` and then the same `step` again. |
+| `task-failed-twice`, `risk-review-failed`, `tests-not-red`, `red-not-proven`, `tests-pass-before-code`, `tests-do-not-typecheck`, `regression-tag-misused`, `retired-test-unchanged`, `test-update-failed`, `mech-fail` | Rule on the cause (the plan, the Step's Files, a wrong test row) through `revise <slice> --brief <ruling>`. If the plan was right, run `discard <slice> current` and then the same `step` again. |
 | `spec-blocked`, `revisions-exhausted`, `thermos-fix-refused` | Decide the open question yourself and send it as a ruling (`spec-revise --reason ruling`). With the revisions used up, make it a plan correction, or add a fix Step with `thermos-fix`. |
 | `narrows-done`, `narrows-malformed` | Remove the narrowing: have the spec writer (or the story author, for a story) build the full capability the intent names, or correct the tag. Never drop part of the definition of done. |
 | `needs-owner-decision` | Choose the way that needs nothing intent §4 does not approve: no new dependency, setting or outside service, and no secret. Record it as `[auto: orchestrator]` and continue. A human-only item (§7) is listed in the pull request. It is never waited for. |
@@ -43,7 +43,9 @@ The orchestrator decides. It never decides past these, and it never waits for th
 - No secret is written and `.env` is never read. A setting only the owner can set is listed in the pull request, and
   the run goes on without it (the stand-in in tests, the feature off without its key).
 - Nothing outside intent §4 is added (dependency, setting, outside service). The orchestrator picks a way without it.
-- No test's behaviour assertion is loosened, skipped or deleted to get past a stop. A structure-only assertion may be
+- No test's behaviour assertion is loosened, skipped or deleted to get past a stop. The one way an old test changes in
+  what it checks is a Decision of the spec that contradicts it: the Step's `Retires`, or a diagnosis that cites the
+  Decision, each confirmed by the risk review ([conveyor.md](conveyor.md#why-a-test-fails)). A structure-only assertion may be
   amended through the designer, as `/agentic-run` § Thermos stage says.
 - No force push, no merge, no approval and no push to `develop`, `main` or `master`. A human still merges.
 - **No endless loop.** At most three rulings for the same stop on the same slice. After the third, that item is left

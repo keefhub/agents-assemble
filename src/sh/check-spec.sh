@@ -26,6 +26,9 @@
 #             `add` path of the spec's Steps is listed under that slice's `Adds:`; SKIP when no design names the slice
 #   NARROWS   `factory decisions <slug> --check` (docs/factory/decisions.md): PASS with the count of tagged narrowing decisions; FAIL per
 #             malformed `[auto: narrows ...]` tag; WARN per tag that narrows the definition of done (§6; the build then stops for the owner)
+#   RETIRES   `factory affected --slug <slug> --check`: every line of a Step's Retires field names a test the last commit declares, in
+#             a file of its Files, and a Decision of this spec
+#   AFFECTED  a warning naming the older e2e specs the Steps' changed files can break that neither spec.md nor impact.md names
 #   STEP      every Step has a Risk line (high or low), a Verify and a Stop-if (and, in a thin spec, a Tests line)
 #
 # A thin spec (docs/factory/overhaul.md, Phase 1; skills/spec-this/references/output-template.md) has five
@@ -466,6 +469,17 @@ else
   echo "$narrows_lines"
   fails=$((fails + $(grep -c '^FAIL ' <<< "$narrows_lines")))
   warns=$((warns + $(grep -c '^WARN ' <<< "$narrows_lines")))
+fi
+
+# ---- RETIRES and AFFECTED: the older tests the change makes obsolete or can break ----------------
+# `factory affected --slug <slug> --check` prints both rules' own lines; they are printed as they are and counted.
+older_lines="$(node "$factory_tsx" "$factory_cli" affected --slug "$slug" --check 2> "$tmp/older.err" | grep -E '^(PASS|FAIL|WARN) (RETIRES|AFFECTED) ')"
+if [ -z "$older_lines" ]; then
+  fail RETIRES "factory affected printed nothing: $(grep -v '^[[:space:]]*$' "$tmp/older.err" | tail -n1)"
+else
+  echo "$older_lines"
+  fails=$((fails + $(grep -c '^FAIL ' <<< "$older_lines")))
+  warns=$((warns + $(grep -c '^WARN ' <<< "$older_lines")))
 fi
 
 # ---- STEP (Risk, Verify, Stop-if) -------------------------------------------------------------

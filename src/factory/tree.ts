@@ -9,6 +9,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { checkSlug, checkStep, committedSteps, gitLiteral, isNoise, parseArgs, refuse, fail, requireWorkBranch, runDir, say, statusEntries, takeLock, warn, writeBrief, type StatusEntry } from "./lib";
+import { lockDir } from "./locks";
+import { oldTestFiles } from "./oldTests";
 import { inManifest, listSteps, readStep, specPath } from "./spec";
 
 /** The paths Step N may leave in the tree. */
@@ -16,7 +18,7 @@ export function stepManifest(slug: string, step: number): string[] | null {
   const info = readStep(slug, step);
   if (info === null) return null;
   const files = info.files.map((f) => f.path);
-  return [...files, ...info.tests, ...(files.includes("package.json") ? ["package-lock.json"] : [])];
+  return [...files, ...info.tests, ...oldTestFiles(slug, step), ...(files.includes("package.json") ? ["package-lock.json"] : [])];
 }
 
 /** The first Step of the spec that has no commit (null when every one has, or the spec has no Section 8). */
@@ -174,8 +176,9 @@ export function discardStep(slug: string, step: number, manifest: string[], logs
     }
   };
   drop("reports", new RegExp(`^[a-z]+(?:-[a-z]+)*-${step}-a\\d+\\.json$`));
-  drop("briefs", new RegExp(`^(?:red|fix|stop-detail|guards)-${step}(?:-a\\d+)?\\.md$`));
-  drop(".", new RegExp(`^(?:gate-${step}\\.json|step-${step}\\.md)$`));
+  drop("briefs", new RegExp(`^(?:red|fix|stop-detail|guards|diagnose|test-update)-${step}(?:-a\\d+)?\\.md$`));
+  drop(".", new RegExp(`^(?:gate-${step}\\.json|red-${step}\\.json|old-tests-${step}\\.json|step-${step}\\.md)$`));
+  fs.rmSync(lockDir(slug, step), { recursive: true, force: true });
   say(`deleted ${deleted} run-log file(s) of step ${step}`);
   return `step ${step}: ${restored} restored, ${removed} removed, ${deleted} run-log file(s) deleted`;
 }

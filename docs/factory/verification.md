@@ -59,7 +59,9 @@ throwaway copy from part 4.
 | **global page guard** | new | any console error, hydration warning, unhandled rejection or failed request (4xx/5xx not expected by the test) fails the test, in every spec, through a shared fixture |
 | **flake rule** | new | a failing test is run once more in the same snapshot; fail-then-pass is recorded as `flaky`, still counts as a failure, and becomes a lesson. A test is never skipped or quarantined |
 
-**Affected-spec selection.** The conveyor keeps an impact map, rebuilt from the build's module graph:
+**Affected-spec selection.** Built so far: `factory affected`, a map read from the source and not from the build's module
+graph, used by the spec writer, `check:spec` and feature completion ([conveyor.md](conveyor.md#affected)). Not built: running
+the affected specs in each task's gate, and the hot-file rule. The plan: the conveyor keeps an impact map, rebuilt from the build's module graph:
 each spec → the URLs it visits and calls → the route and page files → their import closure. A task
 that changed file F also runs every spec whose closure contains F. A change to a hot file
 (`layout.tsx`, `globals.css`, `database.ts`, `AdminPanel.tsx`, `playwright.config.ts`) runs every

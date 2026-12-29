@@ -14,7 +14,12 @@ export type StepInfo = {
   commands: string[]; // the Step's single-test commands, without a leading `npm run build && `
   named: string[]; // e2e/ paths the Step names outside Verify, Record and Stop-if
   tests: string[]; // e2e/ paths of its Tests field and of its Verify commands: the test files the Step owns
+  retires: Retired[]; // the older tests its Decisions make obsolete
+  retiresBad: string[]; // lines of its Retires field that do not have the shape
 };
+
+/** One line of a Step's `Retires` field: ``- replace `e2e/old.spec.ts` "E2E-05: the old title" — D4``. */
+export type Retired = { action: "replace" | "remove"; file: string; title: string; decision: string };
 
 /** A Step added after a stop or a review to fix something already built is headed with one of these (`thermos fix (<id>)`
  *  by `thermosFix.ts`, `completion fix` by a spec revision after a completion failure). Only such a Step may carry
@@ -109,8 +114,15 @@ export function readStep(slug: string, number: number): StepInfo | null {
   const E2E_PATH = /(?:^|[^A-Za-z0-9_./-])(e2e\/[A-Za-z0-9_./-]+\.ts)/g;
   const tests = new Set<string>();
   for (const text of [(fields.tests ?? []).join("\n"), commands.join("\n")]) for (const m of text.matchAll(E2E_PATH)) tests.add(m[1]);
+  const retires: Retired[] = [];
+  const retiresBad: string[] = [];
+  for (const line of (fields.retires ?? []).filter((l) => /^\s+-\s/.test(l))) {
+    const m = /^\s+-\s+(replace|remove)\s+`(e2e\/[^`]+)`\s+"(.+)"\s+[—–-]+\s*(\S.*)$/.exec(line);
+    if (m) retires.push({ action: m[1] as Retired["action"], file: m[2], title: m[3], decision: m[4].trim() });
+    else retiresBad.push(line.trim());
+  }
   const risk = /^- \*\*Risk:\*\*\s*(high|low)/i.exec((fields.risk ?? [])[0] ?? "");
-  return { number, title, risk: risk ? (risk[1].toLowerCase() as "high" | "low") : null, files, commands, named: [...named], tests: [...tests] };
+  return { number, title, risk: risk ? (risk[1].toLowerCase() as "high" | "low") : null, files, commands, named: [...named], tests: [...tests], retires, retiresBad };
 }
 
 /** Whether `p` is declared by the manifest: exact, under a directory entry (`dir/`) or matching a `*` pattern. */

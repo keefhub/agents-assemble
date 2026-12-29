@@ -13,7 +13,7 @@ export const STOPS: Record<string, string> = {
   // `thermos-fix`
   "thermos-fix-refused": "`thermos-fix`: the spec writer reported BLOCKED or its spec was not the one new Step (undone), or the Step itself was BLOCKED",
   // `complete`
-  "completion-e2e-failed": "the build and the feature's own e2e spec still fail after one completion fix",
+  "completion-e2e-failed": "the build, the feature's own e2e spec or an older spec it can break still fails after one completion fix, or the diagnosis found that the spec must decide",
   "completion-fix-failed": "a completion fix, or the fix of a Step, was blocked or its gate failed",
   "feature-review-failed": "the feature review failed again after one completion fix",
   "push-rejected": "the plain `git push` after the last commit was rejected",
@@ -29,6 +29,8 @@ export const STOPS: Record<string, string> = {
   "narrows-malformed": "`step`: a `[auto: narrows …]` tag in the story or spec is malformed",
   "tests-not-red": "the test author's second attempt still did not give a proven red check",
   "task-failed-twice": "the gate failed after the one fix",
+  "test-update-failed": "the test author, sent to change an old test a diagnosis named, was blocked or twice changed more than that test",
+  "retired-test-unchanged": "`red`: an old test the Step's Retires names still has its old title",
   "risk-review-failed": "the risk review failed after the one fix",
   "review-incomplete": "a risk or feature review twice came back without listing the conveyor's input brief and every part file in `read` (it did not see the whole diff)",
   "station-fault": "a worker faulted twice (non-zero exit, timeout, error answer or an answer that does not match the report schema)",

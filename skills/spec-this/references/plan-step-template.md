@@ -20,6 +20,9 @@ that dictates the code is slower to write, slower to review and no safer.
   - add `<path/to/new-module>`
   - change `<path/to/existing-module>`
   - change `e2e/<slug>.spec.ts`
+- **Retires:**                       <!-- only when a Decision makes older tests obsolete; else leave it out -->
+  - replace `e2e/<older>.spec.ts` "E2E-05: <the old test's title>" — D4
+  - remove `e2e/<older>.spec.ts` "E2E-06: <the old test's title>" — D4
 - **Risk:** low — <one-line reason>   <!-- or: high — implements the "<safety fact>" of impact.md -->
 - **Verify:**
   - `npx playwright test e2e/<slug>.spec.ts -g "E2E-03|E2E-04"` → 2 passed
@@ -49,6 +52,11 @@ that dictates the code is slower to write, slower to review and no safer.
   result, or a `manual` step with the route, input and expected observation. Not lint or build: the gate runs those.
   A command that runs several spec files passes `--workers=1`. A Step that writes no test verifies with
   `npm run typecheck`.
+- **Retires** lists each older test a Decision contradicts: `replace` (the behaviour has a new form; the test author
+  writes the new test under a new title) or `remove` (nothing is left to check), the file, the exact title and the
+  Decision. The file is also under Files as `change` (or `delete`). Find them with
+  `npm run factory -- affected --slug <slug>`. A test that merely fails is not obsolete: only a Decision retires one.
+  The gate sends such a Step to the risk review.
 - **Risk** is `high` when the Step implements a safety fact from `impact.md` or a rule about who may see or change
   data, `low` otherwise, then a reason. A `high` Step gets one independent review before its commit.
 - **Stop-if** names a premise the Step relies on (a function exists, a guard is present).

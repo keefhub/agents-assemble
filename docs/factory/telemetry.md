@@ -90,7 +90,7 @@ A `dispatch` event also lists the `lessons` and `domains` its packet carried.
 
 | Field | Values |
 | --- | --- |
-| `station` | `spec-write`, `spec-revise`, `spec-review-codebase`, `spec-review-cold`, `spec-apply`, `tests`, `implement`, `fix`, `docs`, `risk-review`, `feature-review`, `search`, `discover`, `accept`, `retro`, `knowledge`, `mine` |
+| `station` | `spec-write`, `spec-revise`, `spec-review-codebase`, `spec-review-cold`, `spec-apply`, `tests`, `implement`, `diagnose`, `test-update`, `fix`, `docs`, `risk-review`, `feature-review`, `search`, `discover`, `accept`, `retro`, `knowledge`, `mine` |
 | `outcome` (dispatch) | `done`, `blocked`, `failed`, `pass`, `fail` |
 | `level` | `L1`, `L2`, `L3`, `L4` |
 | `finding.class` | `regression`, `conformance`, `edge-case`, `test-gap`, `vacuous-test`, `spec-defect`, `doc`, `a11y`, `ux`, `flaky`, `security`, `nit` (the classes seen in the existing logs, merged where they meant the same thing) |
