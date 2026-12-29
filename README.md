@@ -130,13 +130,12 @@ agent and recorded as `[auto]` in the spec's Decisions, so you can audit it in t
 (`grep -rn '\[auto' docs/features/`). A decision that would narrow something the intent names is tagged
 `[auto: narrows …]` and listed first in the pull request.
 
-There are two other ways in:
+There is one other way in:
 
 | You have | Run | What happens |
 | --- | --- | --- |
 | A feature in plain words | `/ship-this "<feature>"` | Everything above |
-| A rough requirement to explore together | `/help-discover-this "<requirement>"` | An interactive impact analysis and edge-case session that writes vetted stories. Then `/run-this <slug>` |
-| A vetted `story.md` | `/run-this <slug>` | Spec, build, push, one pull request |
+| A rough requirement to explore together | `/help-discover-this "<requirement>"` | An interactive impact analysis and edge-case session that writes vetted stories. Then `/spec-this <slug>` and `/do-this <slug>` |
 
 ### The conveyor: one step, end to end
 
@@ -344,7 +343,7 @@ Add the marketplace and enable the plugin in the repository's `.claude/settings.
 }
 ```
 
-Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 19 agents and the
+Everyone who opens the repository in Claude Code, cloud sessions included, gets the 19 skills, the 20 agents and the
 guard hook. `"model": "opus"` puts the chat session, the orchestrator, on Opus.
 
 To try it in one session without committing anything:
@@ -424,7 +423,6 @@ done you get one pull request with:
 | `/agentic-run` | Design, then spec and build of every slice in order on one branch, then acceptance, thermos and one pull request |
 | `/agentic-accept` | Turns the intent's definition of done into Playwright acceptance tests and each hard constraint into a negative test |
 | `/help-discover-this` | Interactive impact analysis and edge-case session for a plain-language requirement. Runs only when invoked by name |
-| `/run-this` | Vetted stories to a pull request: spec stage, build stage, push |
 | `/spec-this` | One story to `spec.md` and `impact.md`: a spec writer, two reviewers, one round |
 | `/do-this` | Builds a spec on the conveyor, Step by Step, then completion |
 | `/enhance-this-spec` | Re-reviews a spec that was edited by hand (up to two rounds) |
@@ -447,6 +445,18 @@ done you get one pull request with:
 | `/design-taste-frontend` | Designs new UI that does not look templated; has guides for [ecommerce](skills/design-taste-frontend/references/ecommerce.md) and [company](skills/design-taste-frontend/references/company.md) sites |
 | `/redesign-existing-projects` | Upgrades existing UI without breaking it, using the same ecommerce and company guides |
 | `/calm-ui-system` | Builds or audits signed-in app UI against one fixed set of components, flows and words; asks you for the colour scheme in a new project |
+
+**Security engagement**
+
+| Skill | What it does |
+| --- | --- |
+| `/pentest-this` | Drives an authorized penetration test through the already-connected ARTEX-CC (`artex`) MCP server: establishes engagement scope, runs the exploration loop, binds findings to evidence, generates the report; refuses to act outside `check_scope` |
+
+**Archived**
+
+`run-this`, the manual chat-session orchestrator for spec, build, push and the pull request, was phased out in
+favour of the autonomous pipeline (`/agentic-run`, usually entered through `/ship-this`). It is not installed; kept
+for reference in `archive/skills/run-this/`.
 
 ### Agents
 
@@ -471,6 +481,7 @@ done you get one pull request with:
 | `thermo-nuclear-code-quality-review-subagent` | Sonnet | The maintainability audit |
 | `pipeline-after-action-reviewer` | Sonnet | Reviews a finished run from its own records and suggests factory changes |
 | `code-search` | Haiku | Read-only lookups: where X is, who calls Y |
+| `pentest-reviewer-subagent` | Sonnet | Drives an authorized ARTEX-CC engagement against an in-scope target; acts on a live target, never outside `check_scope` |
 
 A repository can override any agent with its own `.claude/agents/<name>.md`, and the conveyor prefers that file. It
 must still name the model the station table sets ([src/factory/stations.ts](src/factory/stations.ts)), or the
@@ -666,7 +677,8 @@ When you change the pipeline:
 ```
 .claude-plugin/      plugin.json and marketplace.json (this repository is its own marketplace)
 skills/              the 19 skills
-agents/              the 19 agents (the plugin's, and the conveyor's workers)
+archive/skills/      retired skills, kept for reference (not shipped)
+agents/              the 20 agents (the plugin's, and the conveyor's workers)
 hooks/               hooks.json and guard-bash.sh
 bin/aa.mjs           the launcher behind the npm scripts; reads .claude/agents-assemble.json
 src/factory/         the conveyor CLI (TypeScript, run with tsx)

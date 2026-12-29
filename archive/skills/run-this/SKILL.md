@@ -3,6 +3,8 @@ name: run-this
 description: "Run one or more vetted feature stories from story.md to a pull request, with this chat session as the orchestrator: spec stage (/spec-this), build stage (/do-this), push, then one pull request into the base branch. Each stage hands the next one a path, never pasted content, and every worker is a leaf subagent of this session. The next stage is chosen from what is on disk, so the same command resumes a stopped run. Use when asked to run the pipeline, take a story to done, or continue after /help-discover-this."
 ---
 
+**Archived.** Superseded by `/agentic-run` (usually entered through `/ship-this`), which takes stories to a pull request. Kept for reference; not installed as a live skill. Move it back under `skills/` to reinstate it.
+
 # /run-this
 
 Takes a feature from a vetted `story.md` to an open pull request. It replaces the old shell runner: the orchestrator is this chat session, not a script that starts headless sessions.

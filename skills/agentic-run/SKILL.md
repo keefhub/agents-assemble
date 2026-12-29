@@ -5,7 +5,7 @@ description: "Run the stories that /agentic-discover wrote, from spec to one pul
 
 # /agentic-run
 
-The autonomous counterpart of [`/run-this`](../run-this/SKILL.md). It reuses `/spec-this` and `/do-this` unchanged, one slice after another on **one feature branch**, and differs from `/run-this` in four ways: it takes its slices from the decomposition, it never asks the user (a stop becomes a draft pull request), it checks the intent's definition of done after the last slice, and it runs the thermos review before the pull request. [`/ship-this`](../ship-this/SKILL.md) is the usual way in.
+Runs `/spec-this` and `/do-this` unchanged, one slice after another on **one feature branch**. It takes its slices from the decomposition, it never asks the user (a stop becomes a draft pull request), it checks the intent's definition of done after the last slice, and it runs the thermos review before the pull request. [`/ship-this`](../ship-this/SKILL.md) is the usual way in.
 
 ```
 /agentic-run <slug>            # <slug> = the intent file's slug; run, or resume, every runnable slice in order
@@ -47,7 +47,7 @@ A goal whose first slice was specced before the design stage existed has no desi
 
 ## The loop, per slice
 
-Choose the stage from the disk, never from memory, exactly as `/run-this` does:
+Choose the stage from the disk, never from memory:
 
 | On disk | Do |
 | --- | --- |

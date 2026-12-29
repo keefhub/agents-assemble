@@ -77,7 +77,7 @@ aa_config() { # <key> — prints the value (an array space-separated) or nothing
 }
 PROTECTED="${PROTECTED_BRANCHES:-${AA_PROTECTED_BRANCHES:-$(aa_config protectedBranches)}}"
 PROTECTED="${PROTECTED:-develop main master}"
-PR_BASE_BRANCH="${AA_BASE_BRANCH:-$(aa_config baseBranch)}"   # pull requests always target this; /run-this opens the pipeline's pull request with this base
+PR_BASE_BRANCH="${AA_BASE_BRANCH:-$(aa_config baseBranch)}"   # pull requests always target this; /agentic-run opens the pipeline's pull request with this base
 PR_BASE_BRANCH="${PR_BASE_BRANCH:-develop}"
 current_branch() { git -C "${CLAUDE_PROJECT_DIR:-.}" branch --show-current 2> /dev/null; }
 is_protected() { # a branch name or refs/heads/<name>

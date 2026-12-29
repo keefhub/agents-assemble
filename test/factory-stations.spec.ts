@@ -81,3 +81,21 @@ test("E2E-176: /help-discover-this runs only when the owner invokes it, and the 
   const claude = fs.readFileSync(path.join(ROOT, "templates", "CLAUDE.workflow.md"), "utf8");
   expect(claude).toMatch(/\| `help-discover-this` .*only when the owner invokes it/);
 });
+
+test("E2E-177: /run-this is archived, not live, and no shipped text sends anyone to it", () => {
+  expect(fs.existsSync(path.join(ROOT, "skills", "run-this"))).toBe(false);
+  expect(front(path.join(ROOT, "archive", "skills", "run-this", "SKILL.md")).name).toBe("run-this");
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { files: string[] };
+  expect(pkg.files.filter((f) => f.startsWith("archive"))).toEqual([]);
+  expect(fs.readFileSync(path.join(ROOT, "README.md"), "utf8")).not.toMatch(/\| `\/run-this`/);
+  const offenders: string[] = [];
+  const walk = (d: string): void => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\brun-this\b/.test(fs.readFileSync(p, "utf8"))) offenders.push(path.relative(ROOT, p));
+    }
+  };
+  for (const d of ["skills", "agents", "templates", "hooks"]) walk(path.join(ROOT, d));
+  expect(offenders).toEqual([]);
+});

@@ -5,7 +5,7 @@ orchestrator, which decides it and carries on. The owner is not asked and the ru
 replaces every older line in the skills, the agents, the profile and `CLAUDE.md` that says a stop ends the run, asks
 the user or waits for the user.
 
-The **orchestrator** is the chat session that started the run (`/ship-this`, `/agentic-run`, `/run-this`, `/do-this`).
+The **orchestrator** is the chat session that started the run (`/ship-this`, `/agentic-run`, `/do-this`).
 The `factory-orchestrator` agent still reports `STATUS: STOPPED` with the token and the detail path. That report goes
 to the chat session, which decides as below and dispatches the agent again. A worker that reports `BLOCKED` still goes
 to `npm run factory -- revise` first, as before.

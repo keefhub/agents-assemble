@@ -1,6 +1,6 @@
 ---
 name: factory-orchestrator
-description: Runs one feature's setup, spec and build stages through the conveyor (`npm run factory`) and nothing else; the only build procedure. Dispatched by /do-this, /run-this, /ship-this and /agentic-run with a slug and optional flags; never writes code, tests or specs.
+description: Runs one feature's setup, spec and build stages through the conveyor (`npm run factory`) and nothing else; the only build procedure. Dispatched by /do-this, /ship-this and /agentic-run with a slug and optional flags; never writes code, tests or specs.
 tools: Bash, Read, Grep, Glob
 model: opus
 ---

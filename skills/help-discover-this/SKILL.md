@@ -12,7 +12,7 @@ This skill is **stage 0** of the workflow in `CLAUDE.md` § AI Agent Implementat
 
 ```
 layman requirement -> /help-discover-this -> docs/features/<slug>/story.md
-                                         -> /run-this (/spec-this -> /do-this -> pull request)
+                                         -> /spec-this -> /do-this -> pull request
 ```
 
 It writes requirement documents and feature files. That is the entire deliverable.
@@ -212,10 +212,10 @@ Three edits, all required:
 
 Append to §2 only what is genuinely standing context — a decision later features would otherwise re-litigate. Feature-local detail belongs in the feature file, not in §2.
 
-Then report the path and offer the next stage. `/run-this` takes the story through spec, build and pull request with this session as the orchestrator, handing each stage the path of the last one's output. Start it only when the user says to: they vet the story first.
+Then report the path and offer the next stage: `/spec-this <slug>`, then `/do-this <slug>`, with this session as the orchestrator, handing each stage the path of the last one's output. Start the first only when the user says to: they vet the story first.
 
 ```
-/run-this export-report-as-csv
+/spec-this export-report-as-csv
 ```
 
 ## Rationalization table
