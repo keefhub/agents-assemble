@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const config = JSON.parse(fs.readFileSync(".github/cicd/config.json", "utf8"));
+const MIGRATIONS = %%MIGRATIONS%%;
 const ignore = new Set(config.policyIgnore ?? []);
 const problems = [];
 const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(Boolean);
@@ -43,16 +44,19 @@ for (const f of files) {
   if (hasServiceJwt(text)) problems.push(`${f}: looks like it holds a Supabase service_role key`);
 }
 
-// 3. The Supabase CLI skips a misnamed migration without failing, so it would never reach a database.
-if (config.database === "supabase") {
+// 3. A migration tool that skips a misnamed or a second same-numbered file does so without failing, so it would never
+// reach a database.
+if (MIGRATIONS?.other || MIGRATIONS?.ordered) {
+  const shape = new RegExp(MIGRATIONS.file);
   const seen = new Map();
-  for (const f of files.filter((x) => x.startsWith("supabase/migrations/"))) {
-    const name = f.slice("supabase/migrations/".length);
-    if (name === ".gitkeep") continue;
-    if (!/^[0-9]{14}_[a-z0-9_]+\.sql$/.test(name)) problems.push(`${f}: must be named <YYYYMMDDHHMMSS>_<snake_case>.sql`);
-    const stamp = name.slice(0, 14);
-    if (seen.has(stamp)) problems.push(`${f}: has the same timestamp as ${seen.get(stamp)}`);
-    seen.set(stamp, f);
+  for (const f of files.filter((x) => x.startsWith(`${MIGRATIONS.dir}/`) && !ignore.has(x))) {
+    const version = f.match(shape)?.[1];
+    if (version === undefined) {
+      if (MIGRATIONS.other && !new RegExp(MIGRATIONS.other).test(f)) problems.push(`${f}: must be named ${MIGRATIONS.hint}`);
+      continue;
+    }
+    if (seen.has(version)) problems.push(`${f}: has the same version as ${seen.get(version)}`);
+    seen.set(version, f);
   }
 }
 

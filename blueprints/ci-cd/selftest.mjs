@@ -58,6 +58,7 @@ const DB = { "supabase/migrations/20260101000000_a.sql": "select 1;" };
 test("every combination renders a valid workflow", () => {
   const stacks = [
     [NODE, []],
+    [{ "package.json": { packageManager: "bun@1.3.0", scripts: { build: "x" } }, "bun.lock": "{}" }, []],
     [{ ...NODE, ".nvmrc": "22" }, []],
     [{ "package.json": { packageManager: "pnpm@10.0.0", scripts: { build: "x" } }, "pnpm-lock.yaml": "" }, []],
     [{ "package.json": { scripts: { build: "x" } }, "yarn.lock": "# v1" }, []],
@@ -67,7 +68,7 @@ test("every combination renders a valid workflow", () => {
   for (const [files, a] of stacks) {
     for (const scan of [[], ["--no-codeql"]]) {
       for (const db of [{}, DB]) {
-        for (const smoke of [[], ["--production-url", "https://example.com"]]) {
+        for (const smoke of [[], ["--production-url", "https://example.com", "--deploy-status", "Vercel"]]) {
           const dir = repo({ ...files, ...db });
           ok(init(dir, "--production", "main", "--write", ...a, ...scan, ...smoke));
           for (const f of fs.readdirSync(path.join(dir, ".github/workflows"))) {
@@ -119,7 +120,8 @@ test("an update needs --update and committed files, and keeps the choices", () =
 });
 test("it stops instead of guessing", () => {
   stops(init(repo(NODE)), /production branch is not known/);
-  stops(init(repo({}), "--production", "main"), /no package\.json/);
+  stops(init(repo({}), "--production", "main"), /no check to run/);
+  stops(init(repo(NODE), "--production", "main", "--production-url", "https://example.com"), /host that deploys the site is not known/);
   stops(init(repo({ "package.json": {}, "package-lock.json": {} }), "--production", "main"), /no check to run/);
   stops(init(repo({ "package.json": NODE["package.json"] }), "--production", "main"), /no lockfile/);
   stops(init(repo({ ...NODE, "yarn.lock": "" }), "--production", "main"), /more than one lockfile/);
@@ -158,14 +160,13 @@ test("a merged migration cannot change and a new one must come last", () => {
   const dir = repo({ ...NODE, ...DB });
   ok(init(dir, "--production", "main", "--write"));
   commit(dir);
-  const s = step(read(dir, CI), "Merged migrations are unchanged and new ones come last");
   const pr = (change) => {
     sh("git", ["checkout", "-qB", "pr", "main"], dir);
     change();
     commit(dir);
     sh("git", ["checkout", "-q", "--detach", "main"], dir);
     ok(sh("git", ["merge", "-q", "--no-ff", "-m", "m", "pr"], dir));
-    return bash(s, dir);
+    return sh("node", [".github/cicd/migrations.mjs"], dir);
   };
   const m = "supabase/migrations/";
   assert.equal(pr(() => put(dir, { x: "1" })).code, 0);
@@ -208,7 +209,10 @@ test("the policy finds what it should and nothing else", () => {
 });
 test("the check after a deploy waits, fails closed and keeps the bypass secret on the site", async () => {
   const seen = [];
+  const sent = [];
   let states = [];
+  let checks = [];
+  let deployments = [];
   const serve = (fn) => new Promise((r) => { const s = http.createServer(fn).listen(0, "127.0.0.1", () => r(s)); });
   const url = (s, h = "127.0.0.1") => `http://${h}:${s.address().port}`;
   const login = await serve((q, s) => (seen.push(q.headers), s.end("login")));
@@ -217,15 +221,20 @@ test("the check after a deploy waits, fails closed and keeps the bypass secret o
     if (q.url === "/locked") return s.writeHead(302, { location: url(login, "localhost") }).end();
     if (q.url === "/broken") return s.writeHead(500).end();
     if (q.url === "/loop") return s.writeHead(302, { location: "/loop" }).end();
+    sent.push(q.headers);
     s.end("ok");
   });
   const api = await serve((q, s) => {
-    const state = states.length > 1 ? states.shift() : states[0];
     s.setHeader("content-type", "application/json");
+    const answer = (body) => s.end(JSON.stringify(body));
+    if (q.url.includes("/check-runs")) return answer({ check_runs: checks });
+    if (q.url.includes("/statuses")) return answer([{ state: "success", description: "" }]);
+    if (q.url.includes("/deployments")) return answer(deployments);
+    const state = states.length > 1 ? states.shift() : states[0];
     s.end(JSON.stringify({ statuses: state ? [{ context: "Vercel", state: state.split(":")[0], description: state.split(":")[1] ?? "Deployment has completed" }] : [] }));
   });
   const dir = repo(NODE);
-  ok(init(dir, "--production", "main", "--write", "--production-url", "https://example.com"));
+  ok(init(dir, "--production", "main", "--write", "--production-url", "https://example.com", "--deploy-status", "Vercel"));
   const config = JSON.parse(read(dir, ".github/cicd/config.json"));
   const go = (st, paths) => {
     states = st;
@@ -234,7 +243,7 @@ test("the check after a deploy waits, fails closed and keeps the bypass secret o
     put(dir, { ".github/cicd/config.json": config });
     return new Promise((r) => {
       let out = "";
-      const p = spawn("node", [".github/cicd/smoke.mjs"], { cwd: dir, env: { ...process.env, GITHUB_API_URL: url(api), GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "abc", GITHUB_REF_NAME: "main", GITHUB_TOKEN: "t", VERCEL_BYPASS_SECRET: "s", SMOKE_POLL_MS: "10", SMOKE_WAIT_MS: "300" } });
+      const p = spawn("node", [".github/cicd/smoke.mjs"], { cwd: dir, env: { ...process.env, GITHUB_API_URL: url(api), GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "abc", GITHUB_REF_NAME: "main", GITHUB_TOKEN: "t", VERCEL_BYPASS_SECRET: "s", SITE_BYPASS_HEADERS: "X-Gate: a:b\nX-Other: c", SMOKE_POLL_MS: "10", SMOKE_WAIT_MS: "300" } });
       p.stdout.on("data", (d) => (out += d));
       p.on("close", (code) => r({ code, out }));
     });
@@ -248,7 +257,144 @@ test("the check after a deploy waits, fails closed and keeps the bypass secret o
   stops(await go(["success"], ["/loop"]), /too many/);
   stops(await go(["success"], ["/locked"]), /redirects to/);
   assert.equal(seen.length, 0, "the login page is never requested");
+  assert.partialDeepStrictEqual(sent[0], { "x-vercel-protection-bypass": "s", "x-gate": "a:b", "x-other": "c" });
+  // Another host reports a check or a deployment instead of a status.
+  config.smoke.statusContext = "Pages";
+  const check = (status, conclusion) => (checks = [{ name: "lint", status: "completed", conclusion: "success" }, { name: "Pages", status, conclusion }]);
+  check("completed", "success");
+  assert.doesNotMatch(ok(await go([null], ["/"])).out, /warning/);
+  check("completed", "skipped");
+  assert.match(ok(await go([null], ["/"])).out, /did not deploy this commit/);
+  check("completed", "timed_out");
+  stops(await go([null], ["/"]), /did not deploy/);
+  checks = [];
+  stops(await go(["success"], ["/"]), /Waited for "Pages"; reported on this commit: Vercel/);
+  deployments = [{ id: 2, environment: "Pages" }, { id: 1, environment: "Pages" }];
+  ok(await go([null], ["/"]));
+  config.smoke.statusContext = "none";
+  assert.match(ok(await go([null], ["/"])).out, /::warning::The host does not report/);
   for (const s of [login, site, api]) s.close();
+});
+// Each tool as a repository would have it: the files, the options it needs, and what must come out of it.
+const LOCKED = (deps, extra = {}) => ({ "package.json": { scripts: { build: "x" }, dependencies: deps, ...extra }, "package-lock.json": {} });
+const TOOLS = {
+  supabase: [{ ...NODE, ...DB }, [], { engine: /PostgreSQL on Supabase/, secrets: ["SUPABASE_DB_URL"], apply: /supabase@[\d.]+ db push .*--yes/, image: /pgvector/ }],
+  prisma: [{ ...LOCKED({ prisma: "^7" }), "prisma/schema.prisma": 'url = env("DATABASE_URL")\ndirectUrl = env("DIRECT_URL")', "prisma/migrations/migration_lock.toml": 'provider = "mysql"', "prisma/migrations/1_a/migration.sql": "" }, [], { engine: /MySQL,/, secrets: ["DIRECT_URL"], apply: /prisma migrate deploy/, image: /mysql:/, also: /DATABASE_URL: \$\{\{ secrets\.DIRECT_URL \}\}/ }],
+  "prisma 8": [{ ...LOCKED({ prisma: "^8" }), "prisma.config.ts": "connection: process.env['DATABASE_URL']!", "migrations/app/1_a/ops.json": "[]", "migrations/app/1_a/migration.json": "{}" }, [], { id: "prisma", engine: /PostgreSQL,/, secrets: ["DATABASE_URL"], apply: /prisma db migrate --yes/ }],
+  drizzle: [{ ...LOCKED({ "@neondatabase/serverless": "1" }), "drizzle.config.ts": 'dialect: "postgresql", out: "./drizzle", url: process.env.NEON_URL!', "drizzle/0000_a.sql": "" }, [], { engine: /PostgreSQL on Neon/, secrets: ["NEON_URL"], apply: /drizzle-kit migrate/ }],
+  "drizzle on Turso": [{ ...LOCKED({ "@libsql/client": "1" }), "drizzle.config.ts": 'dialect: "turso", url: process.env.TURSO_URL!, authToken: process.env.TURSO_AUTH_TOKEN!', "drizzle/0000_a.sql": "" }, [], { id: "drizzle", engine: /SQLite on Turso/, secrets: ["TURSO_URL", "TURSO_AUTH_TOKEN"], apply: /drizzle-kit migrate/ }],
+  d1: [{ ...LOCKED({}), "wrangler.toml": '[[d1_databases]]\ndatabase_name = "shop"', "migrations/0001_a.sql": "", "drizzle.config.ts": 'dialect: "sqlite", out: "./migrations"' }, [], { engine: /Cloudflare D1/, secrets: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"], apply: /d1 migrations apply shop --remote/ }],
+  alembic: [{ "requirements.txt": "alembic\npsycopg2-binary\npytest", "alembic.ini": "script_location = %(here)s/alembic", "alembic/env.py": 'os.environ["DB_DSN"]', "alembic/versions/a.py": "" }, [], { engine: /PostgreSQL,/, secrets: ["DB_DSN"], apply: /^alembic upgrade head/, also: /postgresql\+psycopg2:/ }],
+  django: [{ "requirements.txt": "django\nmysqlclient", "manage.py": "", "shop/migrations/0001_initial.py": "" }, [], { engine: /MySQL,/, secrets: ["DATABASE_URL"], apply: /manage\.py migrate/ }],
+  rails: [{ Gemfile: 'gem "pg"', "bin/rails": "", "config/database.yml": "  adapter: postgresql", "db/migrate/20260101000000_a.rb": "", test: "" }, ["--check", "true"], { engine: /PostgreSQL,/, secrets: ["DATABASE_URL"], apply: /db:migrate/ }],
+  laravel: [{ "composer.json": { require: { php: "^8.3" } }, artisan: "", "tests/a": "", ".env.example": "DB_CONNECTION=mariadb", "database/migrations/2026_a.php": "" }, [], { engine: /MariaDB,/, secrets: ["DB_URL"], apply: /artisan migrate --force/, image: /mariadb:/ }],
+  flyway: [{ "pom.xml": "org.postgresql", "src/main/resources/db/migration/V1__a.sql": "" }, [], { engine: /PostgreSQL,/, secrets: ["FLYWAY_URL"], apply: /flyway\/flyway.* migrate/ }],
+  "golang-migrate": [{ "go.mod": "github.com/go-sql-driver/mysql v1", "migrations/1_a.up.sql": "", "migrations/1_a.down.sql": "" }, [], { engine: /MySQL,/, secrets: ["DATABASE_URL"], apply: /-tags mysql .* up/, also: /tcp\(127/ }],
+  goose: [{ "go.mod": "github.com/jackc/pgx/v5 v5", "db/001_a.sql": "-- +goose Up" }, [], { engine: /PostgreSQL,/, secrets: ["DATABASE_URL"], apply: /goose.* up/ }],
+  dbmate: [{ "Cargo.toml": "", "db/migrations/1_a.sql": "-- migrate:up" }, ["--database-engine", "postgres", "--database-image", "postgis/postgis:17-3.5"], { engine: /PostgreSQL,/, secrets: ["DATABASE_URL"], apply: /dbmate.* migrate/, image: /postgis/ }],
+  custom: [{ "Makefile": "", "db/m/1.js": "" }, ["--check", "make", "--migrate", "make migrate", "--migrations", "db/m", "--database-engine", "mongodb", "--database-secret", "MONGO_URL"], { engine: /MongoDB,/, secrets: ["MONGO_URL"], apply: /^make migrate/, image: /mongo:/ }],
+  "a database without a throwaway server": [{ "Makefile": "", "db/m/1.sql": "" }, ["--check", "make", "--migrate", "make migrate", "--migrations", "db/m", "--database-engine", "other"], { id: "custom", engine: /another database/, secrets: ["DATABASE_URL"], apply: /^make migrate/, untried: true }],
+};
+for (const [name, [files, options, want]] of Object.entries(TOOLS)) {
+  test(`migrations: ${name}`, () => {
+    const dir = repo(files);
+    const out = ok(init(dir, "--production", "main", "--write", ...options)).out;
+    assert.match(out.match(/^Database.*$/m)[0], want.engine);
+    const config = JSON.parse(read(dir, ".github/cicd/config.json"));
+    assert.equal(config.database, want.id ?? name);
+    assert.deepEqual(config.databaseSecrets, want.secrets);
+    const y = read(dir, CI);
+    assert.match(step(y, "Apply pending migrations"), want.apply);
+    for (const s of want.secrets) assert.ok(y.includes(`${s}: \${{ secrets.${s} }}`), s);
+    assert.equal(/Apply every migration to a throwaway database/.test(y), !want.untried);
+    if (want.image) assert.match(y.match(/^ +image: (.*)$/m)[1], want.image);
+    if (want.also) assert.match(y, want.also);
+    assert.equal(fs.existsSync(path.join(dir, ".github/cicd/prelude.sql")), name === "supabase");
+    if (name !== "supabase") assert.doesNotMatch(y, /supabase/i, "nothing of another technology is left in it");
+    assert.doesNotMatch(y, /%%|##if|##end|undefined|\[object/);
+    // The rule for merged files knows this tool's files, and a second run changes nothing.
+    commit(dir);
+    ok(sh("node", [".github/cicd/policy.mjs"], dir));
+    assert.doesNotMatch(ok(init(dir, "--write")).out, /^(create|update)/m);
+    if (lintable) ok(sh("actionlint", [], dir));
+    const rules = JSON.parse(read(dir, ".github/cicd/migrations.mjs").match(/^const MIGRATIONS = (.*);$/m)[1]);
+    assert.ok(sh("git", ["ls-files"], dir).out.split("\n").some((f) => new RegExp(rules.file).test(f)), "the pattern matches the migration");
+  });
+}
+test("languages: each is set up, checked, scanned and kept up to date", () => {
+  const LANGUAGES = [
+    [{ "uv.lock": "", "pyproject.toml": "pytest ruff" }, /setup-uv@/, /uv run --frozen pytest/, "python", "uv"],
+    [{ "poetry.lock": "generated by Poetry 2.1.3", "pyproject.toml": 'python = "^3.12"\npytest' }, /pipx install poetry==2\.1\.3/, /poetry run pytest/, "python", "pip"],
+    [{ "requirements.txt": "pytest", "requirements-dev.txt": "" }, /pip install -r requirements-dev\.txt -r requirements\.txt/, /pytest/, "python", "pip"],
+    [{ "go.mod": "module x" }, /go-version-file: go\.mod/, /go test/, "go", "gomod"],
+    [{ Gemfile: 'gem "rspec"', "Gemfile.lock": "RUBY VERSION\n   ruby 3.3.1p1" }, /ruby-version: "3\.3\.1"/, /bundle exec rspec/, "ruby", "bundler"],
+    [{ "composer.json": { require: { php: ">=8.2" }, scripts: { test: "x" } } }, /php-version: "8\.2"/, /composer run-script test/, null, "composer"],
+    [{ "build.gradle.kts": "", gradlew: "", "src/A.kt": "" }, /cache: gradle/, /\.\/gradlew build/, "java-kotlin", "gradle"],
+    [{ "a.sln": "", "src/a.csproj": "<TargetFramework>net9.0</TargetFramework>", "src/a.cs": "" }, /9\.0\.x/, /dotnet test/, "csharp", "nuget"],
+    [{ "Cargo.toml": "", "Cargo.lock": "" }, /cargo build --locked/, /cargo test --locked/, "rust", "cargo"],
+  ];
+  for (const [files, setup, check, codeql, updates] of LANGUAGES) {
+    const dir = repo(files);
+    ok(init(dir, "--production", "main", "--write"));
+    const y = read(dir, CI);
+    assert.match(y, setup);
+    assert.match(y, check);
+    assert.doesNotMatch(y, /npm|vercel|supabase/i);
+    assert.match(read(dir, ".github/dependabot.yml"), new RegExp(`package-ecosystem: ${updates}\n`));
+    const scan = ".github/workflows/cicd-security.yml";
+    if (codeql) assert.match(read(dir, scan), new RegExp(`language: ${codeql}, build: ${/kotlin|^go$/.test(codeql) ? "autobuild" : "none"} `));
+    if (lintable) ok(sh("actionlint", [], dir));
+  }
+  const both = repo({ ...NODE, "requirements.txt": "pytest" });
+  ok(init(both, "--production", "main", "--write"));
+  assert.match(read(both, CI), /npm run build[\s\S]*pytest/);
+  assert.match(read(both, ".github/dependabot.yml"), /: npm\n[\s\S]*: pip\n/);
+});
+test("an unclear database stops, and one that is not covered is said out loud", () => {
+  const goose = { "go.mod": "", "db/1_a.sql": "-- +goose Up" };
+  stops(init(repo(goose), "--production", "main"), /kind of database is not known; pass --database-engine/);
+  stops(init(repo({ ...NODE, ...DB, ...goose }), "--production", "main"), /more than one migration tool.*supabase, goose/);
+  assert.match(ok(init(repo({ ...NODE, ...DB, ...goose }), "--production", "main", "--database", "supabase")).out, /on Supabase/);
+  stops(init(repo(NODE), "--production", "main", "--migrate", "x"), /needs both/);
+  stops(init(repo(NODE), "--production", "main", "--database", "oracle"), /must be one of/);
+  const old = { ...LOCKED({ prisma: "^8" }), "prisma/migrations/migration_lock.toml": 'provider = "postgresql"', "prisma/migrations/1_a/migration.sql": "" };
+  stops(init(repo(old), "--production", "main"), /@prisma\/prisma7/);
+  assert.match(ok(init(repo({ ...LOCKED({ knex: "3", pg: "8" }), "knexfile.js": "" }), "--production", "main")).out, /Knex was found.*NOT checked or applied/);
+  assert.match(ok(init(repo(LOCKED({ mysql2: "3" })), "--production", "main")).out, /A database is used here \(MySQL\), but no migrations/);
+  assert.match(ok(init(repo({ ...goose, "go.mod": "" }), "--production", "main", "--database", "none")).out, /Database +none/);
+});
+test("a configuration from before other databases were known keeps working", () => {
+  const dir = repo({ ...NODE, ...DB });
+  ok(init(dir, "--production", "main", "--write"));
+  const file = ".github/cicd/config.json";
+  const { databaseSecrets, databaseOptions, ...before } = JSON.parse(read(dir, file));
+  put(dir, { [file]: before });
+  ok(init(dir, "--write"));
+  assert.deepEqual(JSON.parse(read(dir, file)).databaseSecrets, ["SUPABASE_DB_URL"]);
+  put(dir, { [file]: { ...before, database: "none" } });
+  assert.match(init(dir).out, /Migrations are here \(supabase\), but the saved choice is no database/);
+});
+test("versions are compared as numbers", () => {
+  const f = "sql/V";
+  const dir = repo({ "pom.xml": "org.postgresql", [`${f}1.2__a.sql`]: "", [`${f}1.10__b.sql`]: "", "sql/R__view.sql": "" });
+  ok(init(dir, "--production", "main", "--write"));
+  commit(dir);
+  const pr = (files) => {
+    sh("git", ["checkout", "-qB", "pr", "main"], dir);
+    put(dir, files);
+    commit(dir);
+    sh("git", ["checkout", "-q", "--detach", "main"], dir);
+    ok(sh("git", ["merge", "-q", "--no-ff", "-m", "m", "pr"], dir));
+    return sh("node", [".github/cicd/migrations.mjs"], dir);
+  };
+  ok(pr({ [`${f}1.11__c.sql`]: "" }));
+  ok(pr({ [`${f}2__c.sql`]: "" }));
+  ok(pr({ "sql/R__view.sql": "changed; it runs again" }));
+  stops(pr({ [`${f}1.9__c.sql`]: "" }), /later version/);
+  stops(pr({ [`${f}1.2__a.sql`]: "changed" }), /already merged/);
+  put(dir, { "sql/v3_wrong.sql": "" });
+  sh("git", ["add", "-A"], dir);
+  stops(sh("node", [".github/cicd/policy.mjs"], dir), /must be named V<version>__<name>\.sql/);
 });
 test("github-setup plans first, creates only what is missing and stops on an unclear answer", () => {
   const dir = repo({ ...NODE, ...DB });

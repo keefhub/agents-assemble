@@ -22,6 +22,7 @@ const commands = {
   "check-structure": ["node", "src/structure/check.mjs"],
   guard: ["bash", "hooks/guard-bash.sh"],
   init: ["node", "blueprints/init.mjs"],
+  cicd: ["node", "blueprints/ci-cd/init.mjs"],
   "github-setup": ["node", "blueprints/ci-cd/github-setup.mjs"],
 };
 

@@ -71,65 +71,42 @@ jobs:
   migrations:
     name: Validate migrations
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      SCRATCH_DB: postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    timeout-minutes: 20
+%%DB_SERVICE%%
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2 # a pull request is checked out as a merge commit; its first parent is the target branch
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
 
       # A merged migration has already run somewhere and will not run again, so an edit would never be applied.
-      # The CLI also refuses a new migration dated before one the database already has.
-      - name: Merged migrations are unchanged and new ones come last
+      - name: Merged migrations are unchanged
         if: github.event_name == 'pull_request'
-        run: |
-          changed="$(git diff --no-renames --name-only --diff-filter=MDT HEAD^1 HEAD -- supabase/migrations)"
-          if [ -n "$changed" ]; then
-            echo "::error::These migrations are already merged and must not be edited, renamed or deleted; add a new one instead: ${changed//$'\n'/, }"
-            exit 1
-          fi
-          last="$(git ls-tree -r --name-only HEAD^1 -- supabase/migrations | sed -nE 's#^supabase/migrations/([0-9]{14})_.*#\1#p' | sort | tail -n 1)"
-          added="$(git diff --no-renames --name-only --diff-filter=A HEAD^1 HEAD -- supabase/migrations)"
-          while IFS= read -r file; do
-            [ -n "$file" ] || continue
-            name="${file##*/}"
-            if [ -n "$last" ] && [[ ! "${name:0:14}" > "$last" ]]; then
-              echo "::error file=$file::$name must have a later timestamp than the newest merged migration ($last)."
-              exit 1
-            fi
-          done <<< "$added"
+        run: node .github/cicd/migrations.mjs
 
+##if dbtry
+%%DB_SETUP%%
+##if prelude
       # Stand-ins for what a hosted Supabase database already has (the auth and storage schemas, the API roles).
-      - name: Prepare the throwaway Postgres
-        run: psql "$SCRATCH_DB" -v ON_ERROR_STOP=1 -q -f .github/cicd/prelude.sql
+      - name: Prepare the throwaway database
+        run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -v ON_ERROR_STOP=1 -q -f .github/cicd/prelude.sql
 
-      - name: Apply every migration to it
-        run: npx --yes "supabase@%%SUPABASE_CLI%%" db push --yes --agent no --remote "$SCRATCH_DB"
-
-      - name: Nothing is left pending
+##end
+      - name: Apply every migration to a throwaway database
+        env:
+%%DB_TEST_ENV%%
         run: |
-          out="$(npx --yes "supabase@%%SUPABASE_CLI%%" db push --dry-run --agent no --output-format json --remote "$SCRATCH_DB")" || { echo "$out"; exit 1; }
-          echo "$out"
-          jq -e '.upToDate == true' <<< "$out" > /dev/null || { echo "::error::Migrations were still pending after they were applied."; exit 1; }
+          %%DB_TEST_APPLY%%
 
+##if dbverify
+      - name: Nothing is left pending
+        env:
+%%DB_TEST_ENV%%
+        run: |
+          %%DB_TEST_VERIFY%%
+
+##end
+##end
 ##end
   gate:
     name: CI passed
@@ -158,26 +135,34 @@ jobs:
     concurrency:
       group: cicd-database-${{ github.ref_name }}
       cancel-in-progress: false
-    env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: The database secret exists
+      # The secrets are given to single steps, so installing packages never sees them.
+      - name: The database secrets exist
+        env:
+%%DB_LIVE_ENV%%
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL is not set on this GitHub environment, so nothing was migrated."
-            exit 1
-          fi
+          for name in %%DB_SECRETS%%; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set on this GitHub environment, so nothing was migrated."
+              exit 1
+            fi
+          done
+%%DB_SETUP%%
+##if dbpending
       - name: Show what is pending
-        run: npx --yes "supabase@%%SUPABASE_CLI%%" db push --dry-run --agent no --remote "$SUPABASE_DB_URL"
+        env:
+%%DB_LIVE_ENV%%
+        run: |
+          %%DB_LIVE_PENDING%%
+##end
       - name: Apply pending migrations
-        run: npx --yes "supabase@%%SUPABASE_CLI%%" db push --yes --agent no --remote "$SUPABASE_DB_URL"
+        env:
+%%DB_LIVE_ENV%%
+        run: |
+          %%DB_LIVE_APPLY%%
 
 ##end
 ##if smoke
@@ -189,14 +174,20 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      # A host reports a deploy as a commit status, a check or a deployment.
       statuses: read
+      checks: read
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Wait for the host, then request the pages
+      - name: %%SMOKE_STEP%%
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          SITE_BYPASS_HEADERS: ${{ secrets.SITE_BYPASS_HEADERS }}
+##if vercel
           VERCEL_BYPASS_SECRET: ${{ secrets.VERCEL_BYPASS_SECRET }}
+##end
         run: node .github/cicd/smoke.mjs
 ##end

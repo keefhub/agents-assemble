@@ -76,7 +76,8 @@ else if (security.secret_scanning?.status === "enabled" && security.secret_scann
 else todo.push(["GitHub's secret blocking: on", () => api("PATCH", "", { security_and_analysis: { secret_scanning: { status: "enabled" }, secret_scanning_push_protection: { status: "enabled" } } })]);
 
 const missingSecrets = [];
-if (config.database === "supabase") {
+const wantedSecrets = config.databaseSecrets ?? (config.database === "supabase" ? ["SUPABASE_DB_URL"] : []); // a config from before the names were saved
+if (config.database !== "none") {
   for (const [key, branch] of [["staging", config.staging], ["production", config.production]]) {
     const env = key;
     const route = `/environments/${encodeURIComponent(env)}`;
@@ -87,7 +88,7 @@ if (config.database === "supabase") {
         api("PUT", route, { deployment_branch_policy: { protected_branches: false, custom_branch_policies: true } });
         addBranch();
       }]);
-      missingSecrets.push(env);
+      missingSecrets.push(...wantedSecrets.map((s) => [s, env]));
       continue;
     }
     if (now.deployment_branch_policy?.custom_branch_policies) {
@@ -98,7 +99,7 @@ if (config.database === "supabase") {
       if (extra.length) console.log(`warning environment ${env} can also be used from: ${extra.join(", ")}`);
     } else console.log(`warning environment ${env} exists and is not limited to ${branch}; set that in Settings > Environments`);
     const secrets = api("GET", `${route}/secrets?per_page=100`)?.secrets ?? [];
-    if (!secrets.some((s) => s.name === "SUPABASE_DB_URL")) missingSecrets.push(env);
+    missingSecrets.push(...wantedSecrets.filter((name) => !secrets.some((s) => s.name === name)).map((s) => [s, env]));
   }
 }
 
@@ -106,7 +107,7 @@ for (const [label, act] of todo) {
   if (args.apply) act();
   console.log(`${args.apply ? "created" : "would create"} ${label}`);
 }
-for (const env of missingSecrets) console.log(`TODO    set the secret SUPABASE_DB_URL on the environment ${env}`);
+for (const [name, env] of missingSecrets) console.log(`TODO    set the secret ${name} on the environment ${env}`);
 if (!rulesReady) console.log(`LATER   branch rules: cicd.yml is not on ${branches[0]} yet. Merge the blueprint's pull request, then run this again.`);
 if (!todo.length) console.log("Nothing to create.");
 else if (!args.apply) console.log("\nThis is the plan; nothing was changed. Run it again with --apply.");

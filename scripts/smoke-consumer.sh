@@ -23,7 +23,7 @@ step "pack"
 tarball="$(ls "$work"/agents-assemble-*.tgz)"
 echo "$tarball"
 listing="$(tar tzf "$tarball")"
-for f in bin/aa.mjs src/factory/cli.ts src/sh/check-task.sh hooks/guard-bash.sh agents/factory-orchestrator.md skills/ship-this/SKILL.md docs/workflow-profile.md templates/repo-profile.md blueprints/init.mjs blueprints/ci-cd/init.mjs blueprints/ci-cd/github-setup.mjs blueprints/ci-cd/templates/cicd.yml; do
+for f in bin/aa.mjs src/factory/cli.ts src/sh/check-task.sh hooks/guard-bash.sh agents/factory-orchestrator.md skills/ship-this/SKILL.md docs/workflow-profile.md templates/repo-profile.md blueprints/init.mjs blueprints/ci-cd/init.mjs blueprints/ci-cd/stacks.mjs blueprints/ci-cd/databases.mjs blueprints/ci-cd/github-setup.mjs blueprints/ci-cd/templates/cicd.yml; do
   grep -qx "package/$f" <<< "$listing" || { echo "smoke: FAIL the package lacks $f"; exit 1; }
 done
 if grep -qE '^package/(test|examples|node_modules)/' <<< "$listing"; then echo "smoke: FAIL the package ships test/, examples/ or node_modules/"; exit 1; fi

@@ -35,8 +35,9 @@ its house rules. A fix to the pipeline reaches every repository on its next upgr
 ## Set up a repository
 
 One command brings a new or existing repository up to the standard kept here: the feature pipeline with its skills,
-agents and rules, and [GitHub Actions CI/CD](blueprints/ci-cd/README.md) for a Node or Next.js project on Vercel, with
-or without Supabase.
+agents and rules, and [GitHub Actions CI/CD](blueprints/ci-cd/README.md) that fits what it finds: the language, the
+database and its migration tool, and the host. The pipeline runs as npm scripts, so it needs a `package.json`; the CI/CD
+alone works in any language, with `npx github:keefhub/agents-assemble cicd` ([its own README](blueprints/ci-cd/README.md)).
 
 A new project needs its app first (for example `npx create-next-app@latest .`). Then, from the repository root on a new
 branch:
