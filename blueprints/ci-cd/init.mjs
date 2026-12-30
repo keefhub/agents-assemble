@@ -6,6 +6,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { planDatabase } from "./databases.mjs";
+import { detectStacks } from "./stacks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MARK = "Managed by ci-cd-blueprint.";
@@ -24,8 +26,15 @@ try {
       production: { type: "string" },
       staging: { type: "string" },
       "node-version": { type: "string" },
+      "node-script": { type: "string", multiple: true },
       check: { type: "string", multiple: true },
       database: { type: "string" },
+      "database-engine": { type: "string" },
+      "database-secret": { type: "string", multiple: true },
+      "database-image": { type: "string" },
+      "database-test-url": { type: "string" },
+      migrations: { type: "string" },
+      migrate: { type: "string" },
       "production-url": { type: "string" },
       "staging-url": { type: "string" },
       page: { type: "string", multiple: true },
@@ -61,7 +70,6 @@ if (fs.realpathSync(top) !== fs.realpathSync(root)) die(`run it on the repositor
 const notes = [];
 const old = has(".github/cicd/config.json") ? JSON.parse(text(".github/cicd/config.json")) : {};
 const pick = (flag, saved, fallback) => args[flag] ?? saved ?? fallback;
-const oneOf = (name, value, allowed) => (allowed.includes(value) ? value : die(`--${name} must be one of ${allowed.join(", ")} (got "${value}")`));
 
 // Branches. The production branch is never guessed: it decides what goes live.
 const remoteHead = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
@@ -71,71 +79,34 @@ const REF = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 for (const b of [production, staging]) if (!REF.test(b) || b.includes("..")) die(`"${b}" is not a branch name this blueprint accepts`);
 if (production === staging) die("the production and staging branches must differ");
 
-// Node, the package manager and the checks.
-let version = pick("node-version", old.nodeVersion, null);
-if (version !== null && !/^[0-9]+(\.[0-9x]+){0,2}$/.test(version)) die(`--node-version "${version}" is not a version such as 24`);
-const setup = [];
-let checks = [];
-let audit = null;
-const addAction = (action, inputs) => setup.push(`      - uses: ${action}`, ...(inputs.length ? ["        with:", ...inputs.map((i) => `          ${i}`)] : []));
-const run = (command) => setup.push(`      - run: ${command}`);
-let auditSetup = [];
-
-if (!has("package.json")) die("there is no package.json in the repository root");
-const pkg = JSON.parse(text("package.json"));
-const locks = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"].filter(has);
-if (locks.length === 0) die("no lockfile in the repository root; run your package manager's install and commit the lockfile first");
-if (locks.length > 1) die(`more than one lockfile (${locks.join(", ")}); keep the one you use`);
-if (locks[0].startsWith("bun")) die("bun is not supported; use npm, pnpm or yarn");
-if (git("check-ignore", locks[0])) die(`${locks[0]} is ignored by git, so CI would not have it`);
-const pm = { "package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn" }[locks[0]];
-const berry = pm === "yarn" && /^__metadata:/m.test(text("yarn.lock"));
-const pinned = typeof pkg.packageManager === "string" && pkg.packageManager.startsWith(`${pm}@`);
-if (pm === "pnpm" && !pinned) die('pnpm needs a "packageManager": "pnpm@<version>" field in package.json, so CI uses your version');
-if (berry && !pinned) die('this yarn version needs a "packageManager": "yarn@<version>" field in package.json, so CI uses your version');
-const versionFile = [".nvmrc", ".node-version"].find(has);
-if (!version && !versionFile) {
-  if (pkg.engines?.node) notes.push(`Node comes from engines.node in package.json (${pkg.engines.node}).`);
-  else {
-    version = "24";
-    notes.push("No Node version was found in the repository, so 24 is used. Pass --node-version to change it.");
-  }
-}
-const node = [version ? `node-version: "${version}"` : `node-version-file: ${versionFile ?? "package.json"}`];
-const NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0";
-if (pm === "pnpm") addAction("pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1", []);
-addAction(NODE, [...node, ...(berry ? ["package-manager-cache: false"] : [`cache: ${pm}`])]);
-if (berry) run("corepack enable");
-auditSetup = [...setup];
-run({ npm: "npm ci", pnpm: "pnpm install --frozen-lockfile", yarn: berry ? "yarn install --immutable" : "yarn install --frozen-lockfile" }[pm]);
-if (pm === "npm") audit = "npm audit --audit-level=high";
-if (pm === "pnpm") audit = "pnpm audit --audit-level high";
-if (!audit) auditSetup = [];
-const scripts = pkg.scripts ?? {};
-for (const group of [["typecheck", "type-check"], ["lint"], ["test"], ["build"]]) {
-  const name = group.find((n) => scripts[n]);
-  if (!name || (name === "test" && /no test specified/.test(scripts.test))) continue;
-  checks.push(`${pm} run ${name}`);
-}
-notes.push("If your lint or format check covers the whole repository, exclude .github/cicd and .github/workflows/cicd*.yml from it.");
-checks = args.check ?? old.checks ?? checks;
+// What the repository is made of. stacks.mjs knows the languages and databases.mjs the databases; nothing here does.
+const files = execFileSync("git", ["-C", root, "ls-files", "-coz", "--exclude-standard"], { encoding: "utf8", maxBuffer: 1 << 28 })
+  .split("\0")
+  .filter((f) => f && !/(^|\/)(node_modules|vendor|\.venv|venv)\//.test(f) && has(f));
+const MANIFESTS = /^(package\.json|requirements[^/]*\.txt|pyproject\.toml|Pipfile|Gemfile|go\.mod|composer\.json|pom\.xml|build\.gradle(\.kts)?|Cargo\.toml|config\/database\.yml|\.env\.(example|sample|template|dist))$|\.(cs|fs)proj$/;
+const repo = { root, args, old, files, has, text, die, note: (n) => notes.push(n), ignored: (f) => Boolean(git("check-ignore", f)), manifests: files.filter((f) => MANIFESTS.test(f)).map(text).join("\n") };
+const stacks = detectStacks(repo);
+if (!stacks.length) notes.push("No language this blueprint knows was found in the repository root, so CI installs nothing: each --check runs on GitHub's plain Ubuntu runner.");
+const checks = args.check ?? old.checks ?? stacks.flatMap((s) => s.checks);
 if (!checks.length) die("no check to run was found; pass one --check \"<command>\" for each");
 for (const c of checks) if (!c.trim() || /[\r\n]/.test(c) || c.includes("${{")) die(`--check "${c}" must be one non-empty line without \${{ }}`);
+notes.push("If your lint or format check covers the whole repository, exclude .github/cicd and .github/workflows/cicd*.yml from it.");
+const audits = stacks.map((s) => s.audit).filter(Boolean);
 
-// Database.
-const database = oneOf("database", pick("database", old.database, has("supabase/migrations") ? "supabase" : "none"), ["supabase", "none"]);
-const db = database === "supabase";
+const database = planDatabase(repo, stacks);
+const db = Boolean(database);
 if (db) {
-  const sql = has("supabase/migrations") ? fs.readdirSync(at("supabase/migrations")).filter((f) => f.endsWith(".sql")) : [];
-  if (!sql.length) die("--database supabase needs at least one migration in supabase/migrations/; add it, then run init again");
+  notes.push(`Set the secret ${database.secrets.join(" and ")} on the GitHub environments staging and production (README, step 3). ${database.provider ? `For ${database.provider}, ${database.hint}` : database.hint[0].toUpperCase() + database.hint.slice(1)}.`);
   notes.push("Before the first merge, compare the pending list with each real database (README, step 3). A database whose tables were made by hand would get every migration.");
+  if (!database.tried) notes.push("There is no throwaway server for this kind of database, so CI does not try the migrations before they reach staging.");
 }
+
 // Check after a deploy.
 const smoke = {
   production: pick("production-url", old.smoke?.production, null),
   staging: pick("staging-url", old.smoke?.staging, null),
   paths: pick("page", old.smoke?.paths, ["/"]),
-  statusContext: pick("deploy-status", old.smoke?.statusContext, "Vercel"),
+  statusContext: pick("deploy-status", old.smoke?.statusContext, has("vercel.json") || /@vercel\//.test(repo.manifests) ? "Vercel" : null),
 };
 for (const key of ["production", "staging"]) {
   if (!smoke[key]) continue;
@@ -145,30 +116,62 @@ for (const key of ["production", "staging"]) {
 }
 for (const p of smoke.paths) if (!/^\/(?!\/)[^\s\\]*$/.test(p)) die(`--page "${p}" must start with one /`);
 const smokeOn = Boolean(smoke.production || smoke.staging);
+// The name is never guessed: a wrong one would fail every merge after a long wait.
+if (smokeOn && !smoke.statusContext) die('the host that deploys the site is not known; pass --deploy-status "<name>", the name it shows next to a deployed commit on GitHub ("Vercel" for Vercel), or --deploy-status none if it shows nothing');
 
 // Security scan.
-const codeql = args["no-codeql"] ? false : (old.codeql ?? true);
+const codeqlWanted = args["no-codeql"] ? false : (old.codeql ?? true);
+const scanned = stacks.filter((s) => s.codeql);
+const codeql = codeqlWanted && scanned.length > 0;
+if (codeqlWanted && !codeql) notes.push("CodeQL reads none of the languages found here, so it is left out.");
 if (codeql) notes.push("CodeQL is free for public repositories only. For a private one, pass --no-codeql. If CodeQL default setup is on, turn it off first.");
 
-const config = { blueprint: "1.0.0", production, staging, nodeVersion: version, checks, database, smoke, codeql, policyIgnore: old.policyIgnore ?? [] };
+const config = { blueprint: "1.1.0", production, staging, nodeVersion: stacks.find((s) => s.name === "Node")?.version ?? null, checks, database: database?.id ?? "none", ...(db ? { databaseSecrets: database.secrets, databaseOptions: database.options } : {}), smoke, codeql: codeqlWanted, policyIgnore: old.policyIgnore ?? [] };
 
 // Rendering: whole-line ##if/##end blocks and %%NAME%% values.
 const branches = [production, staging];
-const flags = { db, smoke: smokeOn, codeql, audit: !!audit };
+const flags = { db, dbtry: Boolean(database?.tried), dbpending: Boolean(database?.live.pending), dbverify: Boolean(database?.test.verify), prelude: Boolean(database?.prelude), smoke: smokeOn, vercel: smoke.statusContext === "Vercel", codeql, audit: audits.length > 0 };
+const envLines = (env = {}) => Object.entries(env).map(([k, v]) => `          ${k}: ${v.startsWith("${{") ? v : JSON.stringify(v)}`).join("\n");
+const service = database?.service;
 const values = {
   BRANCHES: branches.map((b) => `"${b}"`).join(", "),
   PRODUCTION: production,
   STAGING: staging,
-  SETUP: setup.join("\n"),
+  SETUP: stacks.flatMap((s) => [...s.setup, ...s.install]).join("\n"),
   CHECKS: checks.map((c) => `      - name: ${JSON.stringify(c)}\n        run: |\n          ${c.trim()}`).join("\n"),
-  SUPABASE_CLI: "3.5.0",
+  MIGRATIONS: JSON.stringify(database?.rules ?? null),
+  DB_SERVICE: service
+    ? [
+        "    services:",
+        "      database:",
+        `        image: ${service.image}`,
+        ...(Object.keys(service.env).length ? ["        env:", envLines(service.env)] : []),
+        "        ports:",
+        `          - ${service.port}:${service.port}`,
+        "        options: >-",
+        `          --health-cmd "${service.health}"`,
+        "          --health-interval 5s",
+        "          --health-timeout 5s",
+        "          --health-retries 30",
+      ].join("\n")
+    : "",
+  DB_SETUP: database?.setup.join("\n") ?? "",
+  DB_SECRETS: database?.secrets.join(" ") ?? "",
+  DB_TEST_ENV: envLines(database?.test.env),
+  DB_TEST_APPLY: database?.test.apply ?? "",
+  DB_TEST_VERIFY: database?.test.verify ?? "",
+  DB_LIVE_ENV: envLines(database?.live.env),
+  DB_LIVE_PENDING: database?.live.pending ?? "",
+  DB_LIVE_APPLY: database?.live.apply ?? "",
   GATE_NEEDS: ["source", "verify", "policy", db && "migrations"].filter(Boolean).join(", "),
   ENVIRONMENT: `\${{ github.ref_name == '${production}' && 'production' || 'staging' }}`,
+  SMOKE_STEP: smoke.statusContext === "none" ? "Request the pages" : "Wait for the host, then request the pages",
   SMOKE_NEEDS: db ? "gate, migrate" : "gate",
   SMOKE_IF: `needs.gate.result == 'success'${db ? " && needs.migrate.result == 'success'" : ""}`,
   SMOKE_BRANCHES: JSON.stringify([smoke.production && production, smoke.staging && staging].filter(Boolean)),
-  AUDIT_SETUP: auditSetup.join("\n"),
-  AUDIT: audit ?? "",
+  CODEQL: scanned.map((s) => `          - { language: ${s.codeql}, build: ${s.codeqlBuild ?? "none"} }`).join("\n"),
+  AUDIT: audits.map((a) => [...a.setup, `      - if: \${{ !cancelled() }}`, `        run: ${a.run}`].join("\n")).join("\n"),
+  PACKAGES: [...new Set(stacks.map((s) => s.dependabot).filter(Boolean))].map((name) => [`  - package-ecosystem: ${name}`, "    directory: /", `    target-branch: "${staging}"`, "    schedule:", "      interval: weekly", "    groups:", "      packages:", '        patterns: ["*"]', "    ignore:", '      - dependency-name: "*"', '        update-types: ["version-update:semver-major"]'].join("\n")).join("\n"),
 };
 function render(name) {
   const out = [];
@@ -192,13 +195,14 @@ const planned = [
   [".github/workflows/cicd.yml", render("cicd.yml")],
   [".github/cicd/policy.mjs", render("policy.mjs")],
 ];
-if (codeql || audit) planned.push([".github/workflows/cicd-security.yml", render("cicd-security.yml")], [".github/workflows/cicd-security-weekly.yml", render("cicd-security-weekly.yml")]);
+if (codeql || audits.length) planned.push([".github/workflows/cicd-security.yml", render("cicd-security.yml")], [".github/workflows/cicd-security-weekly.yml", render("cicd-security-weekly.yml")]);
 // A repository that already has Dependabot settings keeps them.
 const DEPENDABOT = ".github/dependabot.yml";
 const ownDependabot = has(".github/dependabot.yaml") || (has(DEPENDABOT) && !text(DEPENDABOT).includes(MARK));
 if (ownDependabot) notes.push("Dependabot is set up here already; its settings are left alone.");
 else planned.push([DEPENDABOT, render("dependabot.yml")]);
-if (db) planned.push([".github/cicd/prelude.sql", render("prelude.sql")]);
+if (db) planned.push([".github/cicd/migrations.mjs", render("migrations.mjs")]);
+if (database?.prelude) planned.push([".github/cicd/prelude.sql", render("prelude.sql")]);
 if (smokeOn) planned.push([".github/cicd/smoke.mjs", render("smoke.mjs")]);
 
 const actions = [];
@@ -211,7 +215,7 @@ for (const [rel, body] of planned) {
   else if (git("status", "--porcelain", "--", rel)) conflicts.push(`${rel} has uncommitted changes; commit them first, so nothing is lost`);
   else actions.push(["update", rel, body]);
 }
-const managed = [".github/workflows/cicd.yml", ".github/workflows/cicd-security.yml", ".github/workflows/cicd-security-weekly.yml", ".github/cicd/prelude.sql", ".github/cicd/smoke.mjs"];
+const managed = [".github/workflows/cicd.yml", ".github/workflows/cicd-security.yml", ".github/workflows/cicd-security-weekly.yml", ".github/cicd/migrations.mjs", ".github/cicd/prelude.sql", ".github/cicd/smoke.mjs"];
 for (const rel of managed) if (has(rel) && !planned.some(([p]) => p === rel) && text(rel).includes(MARK)) notes.push(`${rel} is no longer used by these options; delete it by hand.`);
 // Files that belong to the repository once created.
 const configBody = JSON.stringify(config, null, 2) + "\n";
@@ -224,10 +228,11 @@ if (others.length) notes.push(`Other workflows are here already: ${others.join("
 for (const [, rel] of actions) if (git("check-ignore", rel)) conflicts.push(`${rel} is ignored by git, so it would not reach GitHub`);
 
 console.log(`Branches     ${staging} (staging) -> ${production} (production)`);
+console.log(`Languages    ${stacks.map((s) => s.name).join(", ") || "none recognised"}`);
 console.log(`Checks       ${checks.join("\n             ")}`);
-console.log(`Database     ${db ? "Supabase migrations" : "none"}`);
+console.log(`Database     ${db ? `${database.engineLabel}${database.provider ? ` on ${database.provider}` : ""}, migrated with ${database.label} from ${database.dir === "." ? "each app" : `${database.dir}/`}` : "none"}`);
 console.log(`After deploy ${smokeOn ? `${[smoke.staging, smoke.production].filter(Boolean).join(", ")} (${smoke.paths.join(" ")})` : "not checked; pass --production-url and --staging-url"}`);
-console.log(`Security     ${[codeql && "CodeQL", audit].filter(Boolean).join(", ") || "none"}\n`);
+console.log(`Security     ${[codeql && "CodeQL", ...audits.map((a) => a.run)].filter(Boolean).join(", ") || "none"}\n`);
 for (const [verb, rel] of actions) console.log(`${verb.padEnd(7)} ${rel}`);
 for (const n of notes) console.log(`\nNOTE  ${n}`);
 if (conflicts.length) {

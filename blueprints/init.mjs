@@ -44,7 +44,7 @@ const git = (...a) => (spawnSync("git", ["-C", root, ...a], { encoding: "utf8" }
 const show = (value) => JSON.stringify(value, null, 2) + "\n";
 
 if (!has(".git")) die(`${root} is not the root of a git repository (run git init first)`);
-if (!has("package.json")) die("there is no package.json yet; create the app first (for example npx create-next-app@latest .)");
+if (!has("package.json")) die("there is no package.json yet; create the app first (for example npx create-next-app@latest .). The feature pipeline runs as npm scripts. For the CI/CD alone, in any language: npx github:keefhub/agents-assemble cicd");
 
 const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lock") || has("bun.lockb") ? "bun" : "npm";
 const planned = [];
@@ -86,10 +86,10 @@ function findProduction() {
 const production = option("production") ?? saved?.production ?? findProduction();
 const cicdArgs = [...passed];
 if (production && option("production") === undefined) cicdArgs.push("--production", production);
-if (!saved && option("check") === undefined) {
+if (!saved && option("check") === undefined && option("node-script") === undefined) {
   const test = scripts.test && !/no test specified/.test(scripts.test) ? "test" : undefined;
   const names = [["typecheck", "type-check"].find((n) => scripts[n]), ["lint:new", "lint"].find((n) => scripts[n]), test, scripts.build && "build"];
-  for (const name of names.filter(Boolean)) cicdArgs.push("--check", `${pm} run ${name}`);
+  for (const name of names.filter(Boolean)) cicdArgs.push("--node-script", name);
 }
 const runCicd = (...extra) => spawnSync(process.execPath, [path.join(HERE, "ci-cd", "init.mjs"), ...cicdArgs, ...extra], { encoding: "utf8" });
 let cicdPlan = "";
@@ -185,6 +185,7 @@ console.log(failed ? "\nThe files are written, but the install failed (see above
 steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
 if (cicd) {
   console.log(`\nTo make GitHub enforce the checks, once ${staging} and ${production} are both on GitHub and that pull request is merged:\n  npx aa github-setup --repo ${repo} --apply`);
-  if (has("supabase/migrations")) console.log("This project has Supabase migrations: before that merge, run the command above once and set the database secrets (blueprints/ci-cd/README.md, steps 2 and 3).");
+  const { databaseSecrets } = json(".github/cicd/config.json");
+  if (databaseSecrets) console.log(`This project has database migrations: before that merge, run the command above once and set the secret ${databaseSecrets.join(" and ")} on each environment (blueprints/ci-cd/README.md, steps 2 and 3).`);
 }
 process.exit(failed ? 1 : 0);
