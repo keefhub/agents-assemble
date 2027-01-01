@@ -117,6 +117,10 @@ automatic change to production: it opens a bugfix run whose pull request a human
 
 ## Self-healing
 
+> **Changed since (2026-12-31).** The conveyor no longer classifies a failure or heals it by a fixed loop. It says what went wrong, and
+> the `factory-orchestrator` agent looks into it and decides ([stop-routing.md](stop-routing.md)). The classes below are kept as what it may find,
+> not as a list it must choose from. § Healing must never weaken a check still holds.
+
 ### Classify before fixing
 
 Every red result is classified by the conveyor before the manager sees it:

@@ -10,28 +10,32 @@ import { cmdDesign } from "./design";
 import { cmdDesignAdds, cmdDesignLint } from "./designLint";
 import { cmdDispatch } from "./dispatch";
 import { cmdClose, cmdCommit, cmdGate, cmdRed } from "./gates";
+import { cmdDecide } from "./ledger";
 import { Finish, refuse, repoRoot, say } from "./lib";
 import { cmdLog } from "./log";
 import { cmdRevise } from "./revise";
 import { cmdReviewRun } from "./reviewRun";
+import { cmdSend } from "./send";
 import { cmdStep } from "./step";
 import { cmdStop } from "./stop";
 import { cmdThermosFix } from "./thermosFix";
 import { cmdCheckTree, cmdDiscard } from "./tree";
 
 const HELP = `usage: npm run factory -- <command>
-  dispatch <station> <slug> [step] [--attempt N] [--level L1..L4] [--brief <file>] [--timeout-min M]
+  dispatch <station> <slug> [step] [--attempt N] [--level L1..L4] [--brief <file>] [--timeout-min M] [--once]
   red <slug> <step>
   gate <slug> <step>
   commit <slug> <step> [--attempt N] [--no-push] [--completion-fix]
   close <slug> [--no-push]
-  step <slug> <N> [--pr] [--no-push] [--fix <brief>]
+  step <slug> <N> [--pr] [--no-push] [--as-is] [--completion-fix]
+  decide <slug> --why <file|text> [--by chat|owner]
+  send <implement|fix|tests|test-update|diagnose> <slug> <N> --brief <file> [--decision <id>] [--timeout-min M] [--pr] [--no-push]
   stop <slug> <token> [--detail <file>] [--pr]
   revise <slug> --brief <report> [--pr] [--no-push]
   complete <slug> --verify [--pr] [--no-push]
   complete <slug> --finish [--no-push]
   check-tree <slug>
-  discard <slug> <N|current>
+  discard <slug> <N|current|completion>
   affected <path>... | --slug <slug> [--check]
   log <slug>
   brief <slug>
@@ -52,7 +56,7 @@ function main(argv: string[]): number {
       return refuse("no-command");
     }
     process.chdir(repoRoot());
-    const run = { dispatch: cmdDispatch, red: cmdRed, gate: cmdGate, commit: cmdCommit, close: cmdClose, step: cmdStep, stop: cmdStop, revise: cmdRevise, complete: cmdComplete, "check-tree": cmdCheckTree, discard: cmdDiscard, affected: cmdAffected, log: cmdLog, brief: cmdBrief, design: cmdDesign, "design-lint": cmdDesignLint, "design-adds": cmdDesignAdds, decisions: cmdDecisions, "review-run": cmdReviewRun, "thermos-fix": cmdThermosFix }[command];
+    const run = { dispatch: cmdDispatch, red: cmdRed, gate: cmdGate, commit: cmdCommit, close: cmdClose, step: cmdStep, decide: cmdDecide, send: cmdSend, stop: cmdStop, revise: cmdRevise, complete: cmdComplete, "check-tree": cmdCheckTree, discard: cmdDiscard, affected: cmdAffected, log: cmdLog, brief: cmdBrief, design: cmdDesign, "design-lint": cmdDesignLint, "design-adds": cmdDesignAdds, decisions: cmdDecisions, "review-run": cmdReviewRun, "thermos-fix": cmdThermosFix }[command];
     if (run === undefined) {
       say(HELP);
       return refuse("unknown-command");

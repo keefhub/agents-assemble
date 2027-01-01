@@ -40,7 +40,7 @@ The writer looks facts up with `git ls-files`, `git grep`, `Grep` and by opening
 
 ### 2. Write
 
-`npm run factory -- dispatch spec-write <slug>` (the conveyor's station for `pipeline-spec-writer`; it passes the story path and the mode, validates the report and logs the dispatch). Its report is `.run-logs/<slug>/reports/spec-write-feature-a1.json`; exit 1 `station-fault` is retried once by the conveyor, then stops this stage.
+`npm run factory -- dispatch spec-write <slug>` (the conveyor's station for `pipeline-spec-writer`; it passes the story path and the mode, validates the report and logs the dispatch). Its report is `.run-logs/<slug>/reports/spec-write-feature-a1.json`; exit 1 `station-fault` (a broken answer was asked for once more already, a worker out of time was not; its record is in `.run-logs/<slug>/workers/`) stops this stage.
 
 Read its report:
 

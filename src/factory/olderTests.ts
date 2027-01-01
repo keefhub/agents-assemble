@@ -8,12 +8,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { affectedBy } from "./affected";
 import { escapeRegExp } from "./gates";
-import { failingTests, type Failing } from "./diagnose";
-import { git, runDir, say, sh } from "./lib";
+import { git, readJson, runDir, say, sh, walkPlaywright, type PwSuite } from "./lib";
 import { isE2ePath } from "./oldTests";
 import { sliceBase, slicePaths } from "./reviewInput";
 
 const LIMIT_MS = 90 * 60_000;
+
+export type Failing = { title: string; file: string };
+
+/** The tests a Playwright JSON report says failed, their file as a path of the repository. */
+export function failingTests(reportFile: string): Failing[] {
+  const out: Failing[] = [];
+  walkPlaywright(readJson<{ suites?: PwSuite[] }>(reportFile)?.suites, (spec, file) => {
+    if (!(spec.tests ?? []).some((t) => t.status === "unexpected")) return;
+    const f = fs.existsSync(file) ? file : path.posix.join("e2e", file);
+    if (!out.some((x) => x.title === spec.title && x.file === f)) out.push({ title: spec.title, file: f });
+  });
+  return out;
+}
 
 export type OlderRun = { ok: boolean; specs: string[]; failing: Failing[]; before: Failing[]; lines: string[] };
 
@@ -61,12 +73,12 @@ function failedBefore(slug: string, failing: Failing[]): Failing[] | null {
 }
 
 /** The affected older specs, run after the slice's own spec passed (the build is current). */
-export function runOlderTests(slug: string, n: number): OlderRun {
+export function runOlderTests(slug: string): OlderRun {
   const { affected } = affectedBy(slicePaths(slug, sliceBase(slug)));
   const specs = affected.map((a) => a.spec).filter((s) => s !== `e2e/${slug}.spec.ts` && isE2ePath(s));
   if (specs.length === 0) return { ok: true, specs, failing: [], before: [], lines: ["Older specs this slice can break: none"] };
   say(`older specs this slice can break: ${specs.join(", ")}`);
-  const r = run(`npx playwright test ${specs.join(" ")} --workers=1`, path.join(runDir(slug), `completion-older-raw${n === 1 ? "" : `-${n}`}.log`));
+  const r = run(`npx playwright test ${specs.join(" ")} --workers=1`, path.join(runDir(slug), "completion-older-raw.log"));
   const head = [`Older specs this slice can break (${specs.length}): ${specs.join(", ")}`, ...r.lines];
   if (r.status === 0) return { ok: true, specs, failing: [], before: [], lines: head };
   if (r.failing.length === 0) return { ok: false, specs, failing: [], before: [], lines: head };

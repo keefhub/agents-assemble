@@ -55,7 +55,7 @@ export const STATIONS: Record<string, Station> = {
   },
   implement: { agent: "pipeline-implementer", tier: "sonnet", maxTurns: 80, permission: "acceptEdits", tools: [...READ, "Edit", "Write", "Bash"], report: "implement-report", needsStep: true },
   fix: { agent: "pipeline-implementer", tier: "sonnet", maxTurns: 50, permission: "acceptEdits", tools: [...READ, "Edit", "Write", "Bash"], report: "implement-report", needsStep: true },
-  // Asked before a failing test is acted on (diagnose.ts): why it fails and what to do next. Read-only.
+  // A second pair of eyes the factory-orchestrator may send: why each failing test fails. Read-only.
   diagnose: { agent: "pipeline-diagnoser", tier: "sonnet", maxTurns: 40, permission: "dontAsk", tools: READ_ONLY, report: "diagnosis-report", needsStep: true },
   "test-update": {
     agent: "pipeline-test-author",
@@ -65,7 +65,7 @@ export const STATIONS: Record<string, Station> = {
     tools: [...READ, "Edit(e2e/**)", "Write(e2e/**)", "Bash(npx playwright test*)", "Bash(npm run -s verify*)", ...GIT_READ],
     report: "test-report",
     needsStep: true,
-    promptLine: "Change only the old tests the brief names, each as it says (your instructions: Changing an old test). The code is already written: write no new test and leave every other test as it is.",
+    promptLine: "The code is already written. Change only what the brief asks for, each test as it says (your instructions: Changing a test after the code), and leave every other test as it is.",
   },
   "risk-review": { agent: "pipeline-risk-reviewer", tier: "sonnet", maxTurns: 40, permission: "dontAsk", tools: READ_ONLY, report: "review-report", needsStep: true, inputBrief: true },
   "feature-review": { agent: "pipeline-feature-reviewer", tier: "sonnet", maxTurns: 60, permission: "dontAsk", tools: READ_ONLY, report: "review-report", needsStep: false, inputBrief: true },

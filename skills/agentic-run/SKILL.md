@@ -24,7 +24,7 @@ docs/requirements/<slug>.md  (Run order)
 
 ## Hard rules
 
-1. **Never ask the user, and never stop for them.** Every stop and every blocker goes back to this session, the orchestrator, which decides it and carries on ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md), the owner's ruling).
+1. **Never ask the user, and never stop for them.** Every failure in the build is decided by the `factory-orchestrator` agent, three times per step; what it cannot settle, and every stop outside the build, comes to this session, which rules and carries on ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md), the owner's ruling).
 2. **One branch, one pull request.** No per-slice branches, no stacked pull requests, no waiting for a merge between slices. The branch is a feature branch; on a protected branch (`protectedBranches` in `.claude/agents-assemble.json`; default `develop`, `main`, `master`), create `feat/<slug>` first.
 3. **Pre-approved decisions are the whole safety boundary.** Only what intent §4 lists may be treated as a `[human]` ruling. Nothing else is ever approved on the user's behalf: no new dependency, environment variable name, external service or guessed choice beyond it.
 4. **Never write a secret.** Environment variable values, keys and tokens are the user's; intent §7 lists them as human-only. Never read or edit `.env`, and never set an environment variable or a secret anywhere.
@@ -66,11 +66,12 @@ fix, push with a plain `git push -u origin HEAD` unless the run is `local`. A re
 
 ## A stop is never a question
 
-`/spec-this` and `/do-this` list their stop conditions. When one hits, or any other blocker does, it comes back to this session, which decides it and resumes. The run never ends for the owner ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md)):
+`/spec-this` and `/do-this` list their stop conditions. The `factory-orchestrator` has decided every failure inside a step up to three times before it reports `STOPPED`; that report, or any other blocker, comes to this session, which rules and resumes. The run never ends for the owner ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md)):
 
 1. **Is the answer in the intent?** If the stop is a dependency, environment variable name, external service or choice that intent §4 approves, or a decision a hard constraint or non-goal settles, send the answer through `/spec-this <slice> revise` naming the intent line as a `[human: intent §N]` ruling, then resume the loop.
-2. **Otherwise decide it yourself**, as the routing table in [node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md) says for its token: read the stop's detail, record the ruling in a brief, resume with the command it names (a `revise` ruling, a `thermos-fix` fix Step, a `discard` and a fresh `step`, the designer for a design failure), and continue the loop. A draft pull request a command already opened is updated later, never waited on.
-3. **The limits still hold** (that file, § The limits that still hold): no secret, nothing outside intent §4, no loosened behaviour test, no force push or merge. After three rulings for the same stop on one slice, leave that item open (first in the pull request, which stays a draft) and go on to the next slice.
+2. **Otherwise rule yourself**, as [node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md) says. For a failed step or completion: read `.run-logs/<slice>/stop.md`, write the ruling to a file, record it with `npm run factory -- decide <slice> --why <file> --by chat`, and dispatch the `factory-orchestrator` again with `Ruling: <file>`. For a stop outside a step, its table says what to do. Then continue the loop. A draft pull request a command already opened is updated later, never waited on.
+3. **A command this session runs itself** (`thermos-fix`, `complete`) that fails is the agent's to decide first: dispatch it with `Slug: <slice>. Failed: <the command>`.
+4. **The limits still hold** (that file, § What no decision may do): no secret, nothing outside intent §4, no loosened behaviour test, no force push or merge. After three rulings on one step (or three for the same stop outside a step), leave that item open (first in the pull request, which stays a draft), keep its work as that file says, and go on to the next slice when it does not build on the open one.
 
 ## Acceptance
 
@@ -107,8 +108,9 @@ outcome (fixed in `<commit>`, note, open), and a last line `Result: pass` or `Re
    this session reads no diff and edits no code. **OK** (it prints the commit): the outcome is `fixed in <sha>`.
    A finding whose fix needs anything intent §4 does not approve (a dependency, a setting, an outside service) is not
    fixed: it stays **open**. Update the record with each outcome and commit it.
-   - **A refused or blocked fix is not the end.** Read the stop's detail (`.run-logs/<slice>/stop.md`, the kept
-     reports under `.run-logs/<slice>/blocked/thermos-<id>/`) and decide it yourself; the owner is not asked:
+   - **A failed, refused or blocked fix is not the end.** Dispatch the `factory-orchestrator` with `Slug: <slice>. Failed:
+     <the thermos-fix command>`: it looks into it, decides and runs the command again. When it reports `STOPPED`, rule on it
+     yourself as above (`decide <slice> --why <file> --by chat`); the owner is not asked. What often helps:
      - **Blocked by the goal's design or a structure-only locked check** (a design boundary rule, an "Adds" list, a
        check that only asserts which file imports or declares what): dispatch the `pipeline-designer` (Opus) with a brief
        naming the finding and the blocking rule, to amend `docs/requirements/<slug>-design.md` and the structure-only
@@ -118,10 +120,10 @@ outcome (fixed in `<commit>`, note, open), and a last line `Result: pass` or `Re
      - **The spec writer edited earlier text** (`thermos-fix-refused` naming an edit before the new Step): run the same
        command again; the brief already says append-only.
      - **A plan that cannot work** (a worker says a listed change is impossible): `npm run factory -- revise <slice> --brief <file>`
-       with your ruling, then run `thermos-fix` again.
+       with the ruling (the agent runs it), then `thermos-fix` again.
      - **A completion re-verify that failed only because the fix was already committed** (`FAIL DIFF the working tree has
        no changes`): run `npm run factory -- complete <slice> --verify --pr`, then `--finish`.
-     A finding is left **open** only when a second attempt after your ruling still fails, or when its fix needs a
+     A finding is left **open** only when your rulings are used up, or when its fix needs a
      behaviour assertion of a locked test changed.
 5. **Review again** with steps 1–3 on the new diff, and fix again with step 4: at most **3 rounds** in all. A round with
    no blocking finding ends the loop.
@@ -140,8 +142,8 @@ When every runnable slice is complete, acceptance passed and the thermos stage p
 1. If a pull request for this branch exists (`gh pr list --head <branch>`, which includes a draft opened by the conveyor's `stop --pr`), update it with `gh pr edit` (body, and `gh pr ready` once the run is complete and green) and report its URL. Never open a second one.
 2. Title: `feat(<slice>): <story title>` for one slice, `feat(<slug>): <goal name>` for several. The goal name is the first heading of the intent file.
 3. Body, with one section per slice in `Run order`, each from that slice's `log.md`, reading only its `## Completion` section (`awk '/^## /{p=($0=="## Completion")} p' docs/features/<slice>/log.md`) and its `## Decisions and deviations` section (the same `awk` with that heading):
-   - **Stop** (only if the run stopped): the contents of `.run-logs/<slug>/stop.md`, first.
-   - **Decisions that narrow what you asked for:** the output of `npm run factory -- decisions <every slice in Run order> --markdown`, verbatim, before anything else but the Stop.
+   - **Left open** (only if something was): each step or item nobody could settle, first: what fails, what was tried (`## Failures and what was decided` of its `log.md`, or its `stop.md`) and what the owner has to decide.
+   - **Decisions that narrow what you asked for:** the output of `npm run factory -- decisions <every slice in Run order> --markdown`, verbatim, before anything else but what is left open.
    - **Summary** of the goal, from the intent.
    - **Per slice:** summary; verification (the e2e pass counts and the build result); deviations from the spec; the decisions made without a human (`grep -n '\[auto\]' docs/features/<slice>/spec.md` and the story's Assumptions, one per line, so the reviewer can audit them), and those the intent made (`[human: intent §N]`).
    - **Thermos review:** the verdict, then every finding with its class and outcome, from

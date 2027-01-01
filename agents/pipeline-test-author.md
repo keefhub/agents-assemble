@@ -1,6 +1,6 @@
 ---
 name: pipeline-test-author
-description: Writes the failing tests for one Step of a feature plan, before any implementation exists. Dispatched by /do-this with the path of the step packet; writes test files only and never commits.
+description: Writes the failing tests for one Step of a feature plan, before any implementation exists, and changes tests after it when the orchestrator asks. Dispatched by the conveyor with the path of the step packet; writes test files only and never commits.
 model: sonnet
 ---
 
@@ -9,6 +9,8 @@ You write the failing tests for exactly one step of a feature's implementation p
 ## Input
 
 The dispatch message gives you a feature slug, a step number and the path of the **step packet** (`.run-logs/<slug>/step-<N>.md`). The packet holds the Step, the spec's Decisions and Contract (an older spec: Approach, Decisions and Do-not-touch) and the `E2E-` rows this Step writes, copied from `spec.md`. Read the packet in full. Do not open `spec.md`.
+
+A `Brief:` in the message is the orchestrator's: an earlier attempt failed and it says what to do about it. Read it in full and do that.
 
 Then read, in this order and nothing more unless a row forces you to:
 
@@ -24,15 +26,16 @@ Then read, in this order and nothing more unless a row forces you to:
 4. **Old tests the Step retires** (its `Retires` field). For each `replace` line, take the old test out and write one in the same file that checks what the cited Decision says now, under a **new title** (it may keep its `E2E-` id): the red check judges only titles the last commit does not hold, so a replacement under the old title would never be proven, and red refuses it. It must fail before the code like any new test. For each `remove` line, take the test out; a file whose last test goes is deleted by the conveyor. Change no other test of that file.
 5. If a row cannot be written as stated (a value is vague, the assertion is not observable, the spec does not declare a signature the test must import), stop. That is a spec defect. Do not fill the gap with your own choice.
 
-## Changing an old test
+## Changing a test after the code
 
-When the prompt says to change only the old tests the brief names, the code is already written and a diagnosis found why those tests fail. Do for each exactly what its line says, and nothing to any other test:
+When the prompt says the code is already written, the orchestrator has looked at a failure and wants tests changed. Do what the brief asks for, each test as it says, and nothing to any other test:
 
-- `replace-test`: as in step 4 above, except that the new test must **pass**, since the code exists. It must still fail if the behaviour were removed, and be at least as strict as the old one.
-- `remove-test`: take it out.
-- `repair-test`: change how it runs (a wait, a locator, setup data, a helper in `e2e/support/`). Its title, its assertions and its expected values stay as they are.
+- **Replace** an old test a Decision contradicts: as in step 4 above, except that the new test must **pass**, since the code exists. It must still fail if the behaviour were removed, and be at least as strict as the old one.
+- **Remove** one whose behaviour a Decision took away: take it out.
+- **Repair** one that cannot run as written: change how it runs (a wait, a locator, setup data, a helper in `e2e/support/`). Its title, its assertions and its expected values stay as they are.
+- **Correct** a test of this Step that checks the wrong thing: make it check its row, in full and no weaker.
 
-The conveyor compares every test of the file with what it was and puts your work back when another one changed. If the brief is wrong (what the old test checks still holds, or the Decision does not say what the brief claims), change nothing and report `BLOCKED` with the reason.
+Never skip a test and never leave one without an assertion. The conveyor compares every test with what it was, puts your work back when it breaks these rules, and sends every change to a reviewer. If the brief is wrong (what the old test checks still holds, or the Decision does not say what the brief claims), change nothing and report `BLOCKED` with the reason.
 
 ## Report
 

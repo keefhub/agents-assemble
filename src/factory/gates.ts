@@ -298,7 +298,7 @@ export function cmdRed(args: string[]): string {
   }
   for (const g of guards) say(`guard (already true): ${g}`);
   lockTests(slug, step); // from here the gate holds every test to what it checks now
-  writeFileDeep(redPath(slug, step), JSON.stringify({ failingBefore: regression }, null, 2) + "\n"); // a later diagnosis is told
+  writeFileDeep(redPath(slug, step), JSON.stringify({ failingBefore: regression }, null, 2) + "\n"); // told when the gate fails
   if (failingNonGuard === 0) {
     say("every new test is a guard; nothing proves the change");
     appendEvent({ type: "red", slug, step, outcome: "pass", detail: `guards-only; ${guards.length} guard(s); spec=${specHash(slug) ?? "none"}` });
@@ -355,11 +355,11 @@ export function cmdGate(args: string[]): string {
   // A completion fix may change the Files of any Step of the slice: check:task then takes every Step's Files as the manifest.
   delete checkEnv.CHECK_SLICE_MANIFEST;
   if (p.bools.has("completion-fix")) checkEnv.CHECK_SLICE_MANIFEST = "1";
-  // The lock, the old tests changed on purpose (the Step's Retires, and what a diagnosis had changed) and the specs to run besides the Step's own.
+  // The lock, the old tests changed on purpose (the Step's Retires, and what a test author sent since has changed) and the specs to run besides the Step's own.
   const locked = !p.bools.has("completion-fix") && fs.existsSync(lockDir(slug, step));
-  const changedByDiagnosis = oldTestFiles(slug, step);
-  const retired = [...new Set([...(readStep(slug, step)?.retires ?? []).map((t) => t.file), ...changedByDiagnosis])];
-  const alsoRun = [...(p.flags["also-run"] ?? "").split(","), ...changedByDiagnosis].filter((f) => isE2ePath(f) && /\.spec\.ts$/.test(f) && fs.existsSync(f));
+  const changedSince = oldTestFiles(slug, step);
+  const retired = [...new Set([...(readStep(slug, step)?.retires ?? []).map((t) => t.file), ...changedSince])];
+  const alsoRun = [...(p.flags["also-run"] ?? "").split(","), ...changedSince].filter((f) => isE2ePath(f) && /\.spec\.ts$/.test(f) && fs.existsSync(f));
   checkEnv.CHECK_LOCKED_DIR = locked ? lockDir(slug, step) : "";
   checkEnv.CHECK_OLD_TESTS = retired.filter(isE2ePath).join(" ");
   checkEnv.CHECK_ALSO_RUN = [...new Set(alsoRun)].join(" ");

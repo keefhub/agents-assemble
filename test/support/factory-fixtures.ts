@@ -113,7 +113,16 @@ const result = (extra) => ({ type: "result", subtype: "success", is_error: false
   usage: { input_tokens: 11, output_tokens: 22, cache_read_input_tokens: 33, cache_creation_input_tokens: 44 },
   total_cost_usd: 0.5, modelUsage: { [model]: { inputTokens: 11, costUSD: 0.5 } }, ...extra });
 const print = (o) => process.stdout.write(JSON.stringify(o));
-if (mode === "slow") setTimeout(() => print(result({ structured_output: out })), 8000);
+const line = (o) => fs.writeSync(1, JSON.stringify(o) + "\\n");
+if (mode === "hang") {
+  // What a worker that never finishes leaves behind: its session, a command that has not come back, half a line.
+  line({ type: "system", subtype: "init", session_id: "sess-" + n, model });
+  line({ type: "assistant", session_id: "sess-" + n, timestamp: "2026-12-30T15:20:00.000Z", message: { model, content: [{ type: "text", text: "SAID-61 now the whole suite" }, { type: "tool_use", id: "t1", name: "Bash", input: { command: "npx playwright test --HANGS-62" } }] } });
+  fs.writeSync(1, '{"type":"assis');
+  // A server it started keeps its output open long after the worker is gone.
+  require("child_process").spawn("sleep", ["40"], { stdio: ["ignore", 1, 2], detached: true }).unref();
+  setTimeout(() => {}, 20000);
+} else if (mode === "slow") setTimeout(() => print(result({ structured_output: out })), 8000);
 else if (mode === "exit1") process.exit(1);
 else if (mode === "error" || (mode === "faultonce" && n === 1)) print(result({ is_error: true, subtype: "error_max_turns" }));
 else if (mode === "nostructured") print(result({ result: "prose" }));
@@ -328,6 +337,20 @@ export const ghCalls = (f: Fixture): string[][] => {
   const file = path.join(f.stubDir, "gh.jsonl");
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as string[]) : [];
 };
+
+/** Answers the last failure the way the factory-orchestrator does, and then runs the command it decided on. */
+export function decided(f: Fixture, args: string[], env: Record<string, string> = {}): Out {
+  const d = factory(f, ["decide", "demo", "--why", "WHY-DECIDED-41"]);
+  expect(d.status, d.text).toBe(0);
+  return factory(f, args, env);
+}
+/** A worker the orchestrator sends, with a brief of its own. */
+export function send(f: Fixture, station: string, step: number, rule: Record<string, unknown>, more: string[] = []): Out {
+  const brief = `.run-logs/demo/briefs/${station}-sent.md`;
+  write(f.dir, brief, "BRIEF-SENT-52\n");
+  return factory(f, ["send", station, "demo", String(step), "--brief", brief, "--no-push", ...more], plan({ station, ...rule }));
+}
+export const stopFile = (f: Fixture): string => fs.readFileSync(path.join(f.dir, ".run-logs/demo/stop.md"), "utf8");
 
 export const FAILING = { ...plan(TESTS_RED, IMPLEMENT), FIX_MECH: "FAIL" };
 

@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { failLines } from "../src/factory/stop";
+import { failLines } from "../src/factory/privacy";
 import { REFUSED_PREFIX, STOP_TOKENS, isKnownStop, stopTokenFor } from "../src/factory/stops";
-import { IMPLEMENT, ROOT, briefParts, TESTS_RED, calls, events, expectValidEvents, factory, ghCalls, git, makeRepo, plan, remoteHead, stations, stepOneChange, subjects, withOrigin, write, type Fixture } from "./support/factory-fixtures";
+import { IMPLEMENT, ROOT, briefParts, TESTS_RED, calls, events, expectValidEvents, factory, ghCalls, git, makeRepo, plan, remoteHead, stations, stepOneChange, subjects, withOrigin, write, type Fixture, decided, send, stopFile } from "./support/factory-fixtures";
 
 // The conveyor CLI (scripts/factory/), part 3: `stop` and the draft pull request, `log`, `close`, `complete`, the stop tokens.
 // Node only: no browser, no Next server.
@@ -21,18 +21,18 @@ test("E2E-19: stop writes stop.md and an event; brief reports progress, the last
   factory(f, ["gate", "demo", "1"]);
   expect(factory(f, ["commit", "demo", "1", "--attempt", "2", "--no-push"]).status).toBe(0);
   write(f.dir, "detail.txt", "the gate failed twice\n");
-  const stop = factory(f, ["stop", "demo", "task-failed-twice", "--detail", "detail.txt"]);
+  const stop = factory(f, ["stop", "demo", "mech-fail", "--detail", "detail.txt"]);
   expect(stop.status, stop.text).toBe(0);
   const stopText = fs.readFileSync(path.join(f.dir, ".run-logs/demo/stop.md"), "utf8");
-  expect(stopText).toContain("task-failed-twice");
+  expect(stopText).toContain("mech-fail");
   expect(stopText).toContain("the gate failed twice");
-  expect(events(f).at(-1)).toMatchObject({ type: "stop", outcome: "task-failed-twice", step: null });
+  expect(events(f).at(-1)).toMatchObject({ type: "stop", outcome: "mech-fail", step: null });
 
   const after = factory(f, ["brief", "demo"]);
   expect(after.text).toContain("steps: 1/2 done");
   expect(after.text).toContain("current step: 2");
   expect(after.text).toMatch(/last gate: step 1 MECH PASS, tier low/);
-  expect(after.text).toContain("open stop: task-failed-twice");
+  expect(after.text).toContain("open stop: mech-fail");
   expect(after.text).toContain("spec revisions 0/2");
   expect(after.machine).toBe("FACTORY: brief OK 1/2 steps done");
   expectValidEvents(f);
@@ -74,7 +74,7 @@ test("E2E-47: log renders log.md from the events: a row per event, a summary per
       ev({ ts: "2026-01-01T10:01:00.000Z", type: "dispatch", step: 1, station: "fix", attempt: 2, outcome: "done", model: "claude-sonnet-5-5", tokens: { in: 10, out: 20, cacheRead: 30, cacheWrite: 40 }, durationMs: 800 }),
       ev({ ts: "2026-01-01T10:02:05.000Z", type: "commit", step: 1, attempt: 2, outcome: "committed" }),
       ev({ ts: "2026-01-01T10:03:00.000Z", type: "gate", step: 2, outcome: "fail" }),
-      ev({ ts: "2026-01-01T10:03:05.000Z", type: "stop", outcome: "task-failed-twice" }),
+      ev({ ts: "2026-01-01T10:03:05.000Z", type: "stop", outcome: "mech-fail" }),
     ].join("\n") + "\n",
   );
   const r = factory(f, ["log", "demo"]);
@@ -82,10 +82,10 @@ test("E2E-47: log renders log.md from the events: a row per event, a summary per
   expect(r.machine).toBe("FACTORY: log OK wrote docs/features/demo/log.md");
   const text = fs.readFileSync(path.join(f.dir, "docs/features/demo/log.md"), "utf8");
   expect(text).toContain("| 2026-01-01T10:00:00.000Z | dispatch | 1 | tests | 1 | done | claude-sonnet-5-5 | 1/2/3/4 | 1.5s |");
-  expect(text).toContain("| 2026-01-01T10:03:05.000Z | stop | - | - | - | task-failed-twice | - | - | - |");
+  expect(text).toContain("| 2026-01-01T10:03:05.000Z | stop | - | - | - | mech-fail | - | - | - |");
   expect(text).toContain("| 1 | 2 | committed |");
   expect(text).toContain("| 2 | 1 | gate fail |");
-  expect(text).toContain("Stops: task-failed-twice");
+  expect(text).toContain("Stops: mech-fail");
   expect(text).toContain("## Decisions and deviations\n\nNone reported.");
   expect(text).toContain("Wall time: 3m 5s");
   expect(text).toContain("| claude-sonnet-5-5 | 11 | 22 | 33 | 44 |");
@@ -124,16 +124,16 @@ test("E2E-49: commit without --no-push pushes the branch to origin; close pushes
 
 test("E2E-50: stop --pr pushes the branch and opens a draft pull request into develop; a second one updates it", () => {
   const f = withOrigin();
-  const first = factory(f, ["stop", "demo", "task-failed-twice", "--pr"]);
+  const first = factory(f, ["stop", "demo", "mech-fail", "--pr"]);
   expect(first.status, first.text).toBe(0);
-  expect(first.machine).toBe("FACTORY: stop OK task-failed-twice; opened draft pull request https://example.test/pull/7");
+  expect(first.machine).toBe("FACTORY: stop OK mech-fail; opened draft pull request https://example.test/pull/7");
   expect(remoteHead(f)).toBe(git(f.dir, "rev-parse", "HEAD").trim());
   const [list, post] = ghCalls(f);
   expect(list[0]).toBe("api");
   expect(list[1]).toContain("repos/acme/demo/pulls?head=acme%3Awork&state=open");
   expect(post).toEqual(expect.arrayContaining(["--method", "POST", "repos/acme/demo/pulls", "base=develop", "head=work", "draft=true"]));
   const body = post.find((a) => a.startsWith("body=")) ?? "";
-  expect(body).toContain("task-failed-twice");
+  expect(body).toContain("mech-fail");
   expect(body).toContain("steps: 0/2 done"); // the brief output
   expect(post.join(" ")).not.toMatch(/ready|merge/i);
 
@@ -145,25 +145,25 @@ test("E2E-50: stop --pr pushes the branch and opens a draft pull request into de
   const patch = all.find((a) => a.includes("PATCH")) ?? [];
   expect(patch).toEqual(expect.arrayContaining(["--method", "PATCH", "repos/acme/demo/pulls/7"]));
   const patched = patch.find((a) => a.startsWith("body=")) ?? "";
-  expect(patched).toContain("task-failed-twice"); // the first section stays
+  expect(patched).toContain("mech-fail"); // the first section stays
   expect(patched).toContain("risk-review-failed");
   expectValidEvents(f);
 });
 
 test("E2E-51: stop --pr is refused on a protected branch or a detached HEAD, writes nothing and calls nothing; a gh failure is FAIL", () => {
   const f = withOrigin("main");
-  const r = factory(f, ["stop", "demo", "task-failed-twice", "--pr"]);
+  const r = factory(f, ["stop", "demo", "mech-fail", "--pr"]);
   expect(r.machine).toBe("FACTORY: stop REFUSED protected-branch-main");
   expect(fs.existsSync(path.join(f.dir, ".run-logs/demo/stop.md"))).toBe(false);
   expect(ghCalls(f)).toEqual([]);
   const g = withOrigin();
-  const bad = factory(g, ["stop", "demo", "task-failed-twice", "--pr"], { GH_FAIL: "1" });
+  const bad = factory(g, ["stop", "demo", "mech-fail", "--pr"], { GH_FAIL: "1" });
   expect(bad.status).toBe(1);
   expect(bad.machine).toBe("FACTORY: stop FAIL gh-failed");
   expect(fs.existsSync(path.join(g.dir, ".run-logs/demo/stop.md"))).toBe(true);
   // Without --pr nothing is pushed and gh is never called.
   const h = withOrigin();
-  expect(factory(h, ["stop", "demo", "task-failed-twice"]).status).toBe(0);
+  expect(factory(h, ["stop", "demo", "mech-fail"]).status).toBe(0);
   expect(ghCalls(h)).toEqual([]);
   expect(remoteHead(h)).toBe("");
 });
@@ -187,7 +187,7 @@ test("E2E-60: log renders the DONE workers' decisions and deviations per Step an
 
 test("E2E-61: stop --pr on an open pull request clips the old body, never the newest section", () => {
   const f = withOrigin();
-  expect(factory(f, ["stop", "demo", "tests-not-red", "--pr"]).status).toBe(0);
+  expect(factory(f, ["stop", "demo", "red-not-proven", "--pr"]).status).toBe(0);
   write(f.stubDir, "gh-open.json", JSON.stringify([{ number: 7, body: "OLD-BODY-START " + "x".repeat(80_000) }]));
   const r = factory(f, ["stop", "demo", "station-fault", "--pr"]);
   expect(r.status, r.text).toBe(0);
@@ -240,13 +240,13 @@ test("E2E-70: every stop token a conveyor module writes by name is in stops.ts",
     const text = fs.readFileSync(path.join(dir, file), "utf8");
     for (const m of text.matchAll(/\b(?:stop|stopAndFail)\("([a-z0-9-]+)"/g)) named.add(m[1]);
     for (const m of text.matchAll(/failWithStop\(slug, "([a-z0-9-]+)"/g)) named.add(m[1]);
-    for (const m of text.matchAll(/gateFailToken = "([a-z0-9-]+)"/g)) named.add(m[1]);
+    for (const m of text.matchAll(/recordFailure\(slug, "([a-z0-9-]+)"/g)) named.add(m[1]);
   }
   expect(named.size).toBeGreaterThan(12);
   expect([...named].filter((t) => !isKnownStop(t))).toEqual([]);
 });
 
-// ---- complete: the build and the feature's own spec, the feature review, one fix each, then the closing commit --------
+// ---- complete: the build and the feature's own spec, the feature review, then the closing commit --------
 
 const verifyCalls = (f: Fixture): string[][] => {
   const file = path.join(f.stubDir, "verify.jsonl");
@@ -319,101 +319,102 @@ test("E2E-71b: complete: a diff over 60 KB is split into several part files of a
   expect(fs.statSync(path.join(f.dir, `${BRIEFS}/feature-review-input.md`)).size).toBeLessThan(60_000);
 });
 
-test("E2E-72: complete: a failing e2e run gets one completion fix of the last Step and a second run; the review then reads the second run", () => {
+test("E2E-72: complete: a failing e2e run ends it with the output; after a decision and a sent fix, the same command commits the fix and runs everything again", () => {
   const f = makeRepo();
   allStepsDone(f);
-  const r = factory(f, ["complete", "demo", "--verify", "--no-push"], { ...plan(FIX_B), VERIFY_PLAN: "[1,0]" });
-  expect(r.status, r.text).toBe(0);
-  expect(stations(f).slice(-2)).toEqual(["fix", "feature-review"]);
-  const fix = (calls(f).at(-2) as string[])[1];
-  expect(fix).toContain("Step: 2.");
-  expect(fix).toContain(`Brief: ${BRIEFS}/completion.txt`);
+  const before = stations(f).length;
+  const r = factory(f, ["complete", "demo", "--verify", "--no-push"], { VERIFY_PLAN: "[1]" });
+  expect(r.machine).toBe("FACTORY: complete FAIL completion-e2e-failed");
+  expect(stations(f)).toHaveLength(before); // nobody was sent
+  expect(stopFile(f)).toContain("VERIFY-DIGEST-LINE-5");
+  expect(stopFile(f)).toContain("decision 1 of 3 for the completion");
+  expect(factory(f, ["complete", "demo", "--verify", "--no-push"]).machine).toBe("FACTORY: complete REFUSED needs-a-decision");
+  expect(factory(f, ["decide", "demo", "--why", "b is wrong"]).status).toBe(0);
+  const sent = send(f, "fix", 2, FIX_B);
+  expect(sent.status, sent.text).toBe(0);
+  expect(sent.text).toContain("npm run factory -- complete demo --verify");
+  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"]);
+  expect(ok.status, ok.text).toBe(0);
+  expect(stations(f).slice(before)).toEqual(["fix", "feature-review"]);
   expect(subjects(f)[0]).toBe("fix(demo): step 2 completion fix");
-  expect(verifyCalls(f)).toHaveLength(2);
-  expect((calls(f).at(-1) as string[])[1]).toContain(`Brief: ${BRIEFS}/feature-review-input.md`);
-  expect(fs.readFileSync(path.join(f.dir, BRIEFS, "feature-review-input.md"), "utf8")).toContain(`${BRIEFS}/completion-2.txt`);
-  expect(completion(f)).toEqual(["e2e-fix", "e2e-pass", "review-pass"]);
+  expect(git(f.dir, "show", "HEAD:src/b.ts")).toContain("b = 3");
+  expect(completion(f)).toEqual(["e2e-pass", "review-pass"]);
+  const reviewPass = events(f).filter((e) => e.type === "completion" && e.outcome === "review-pass");
+  expect(reviewPass[0].detail).toBe(git(f.dir, "rev-parse", "HEAD").trim());
+  expectValidEvents(f);
 });
 
-test("E2E-73: complete: an e2e run that still fails after the fix is stop completion-e2e-failed with a draft pull request, and a repeated run makes no second fix", () => {
+test("E2E-73: complete --pr: the completion has one count over both its phases; used up, the draft pull request names the failure and no raw output", () => {
   const f = withOrigin();
   allStepsDone(f);
-  const r = factory(f, ["complete", "demo", "--verify", "--pr"], { ...plan(FIX_B), VERIFY_PLAN: "[1,1,1,1]" });
-  expect(r.status, r.text).toBe(1);
-  expect(r.machine).toMatch(/^FACTORY: complete FAIL completion-e2e-failed \(opened draft pull request /);
-  expect(stations(f).filter((s) => s === "fix")).toHaveLength(1);
-  expect(stations(f)).not.toContain("feature-review");
-  expect(fs.readFileSync(path.join(f.dir, ".run-logs/demo/stop.md"), "utf8")).toContain("Reason: completion-e2e-failed");
+  const verify = (env: Record<string, string>): string => factory(f, ["complete", "demo", "--verify", "--pr"], env).machine;
+  expect(verify({ VERIFY_PLAN: "[1]" })).toBe("FACTORY: complete FAIL completion-e2e-failed");
+  for (const env of [plan(REVIEW_FAILS), plan(REVIEW_FAILS)]) {
+    expect(factory(f, ["decide", "demo", "--why", "again"]).status).toBe(0);
+    expect(verify(env)).toBe("FACTORY: complete FAIL feature-review-failed");
+  }
+  expect(ghCalls(f).some((a) => a.includes("POST"))).toBe(false);
+  expect(factory(f, ["decide", "demo", "--why", "again"]).machine).toContain("decision 3 of 3 for the completion");
+  expect(verify({ VERIFY_PLAN: "[0,0,0,1]" })).toMatch(/^FACTORY: complete FAIL completion-e2e-failed \(opened draft pull request /);
   const body = (ghCalls(f).find((a) => a.includes("POST")) ?? []).find((a) => a.startsWith("body=")) ?? "";
   expect(body).toContain("completion-e2e-failed");
   expect(body).toContain("- Step: 2");
   expect(body).not.toContain("VERIFY-DIGEST-LINE-5"); // no raw run output in a pull request
-  // Run again: the one fix of this phase is spent. The failing run is a stop at once.
-  const again = factory(f, ["complete", "demo", "--verify", "--no-push"], { ...plan(FIX_B), VERIFY_PLAN: "[1,1,1,1]" });
-  expect(again.machine).toBe("FACTORY: complete FAIL completion-e2e-failed");
-  expect(stations(f).filter((s) => s === "fix")).toHaveLength(1);
-  expect(completion(f).filter((o) => o === "e2e-fix")).toHaveLength(1);
+  expect(factory(f, ["decide", "demo", "--why", "again"]).machine).toBe("FACTORY: decide REFUSED decisions-used-up");
 });
 
-test("E2E-74b: complete: a feature review whose read lacks the input brief is retried once, then stops review-incomplete; one that lists it passes", () => {
+test("E2E-74b: complete: a feature review whose read lacks the input brief stops review-incomplete; one that lists it passes", () => {
   const f = makeRepo();
   allStepsDone(f);
   const before = calls(f).length;
   const bad = factory(f, ["complete", "demo", "--verify", "--no-push"], { STUB_NOREAD: "1" });
   expect(bad.status, bad.text).toBe(1);
   expect(bad.machine).toBe("FACTORY: complete FAIL review-incomplete");
-  expect(stations(f).slice(before)).toEqual(["feature-review", "feature-review"]); // retried once like a station fault
+  expect(stations(f).slice(before)).toEqual(["feature-review"]);
   expect(fs.existsSync(path.join(f.dir, ".run-logs/demo/reports/feature-review-feature-a1.json"))).toBe(false);
   expect(fs.readFileSync(path.join(f.dir, ".run-logs/demo/stop.md"), "utf8")).toContain("Reason: review-incomplete");
   expect(completion(f)).not.toContain("review-pass");
   // A read that has the index but misses one part is incomplete too, and the fault says how many parts were missing.
-  const part = factory(f, ["complete", "demo", "--verify", "--no-push"], { STUB_SKIPPART: "1" });
+  const part = decided(f, ["complete", "demo", "--verify", "--no-push"], { STUB_SKIPPART: "1" });
   expect(part.machine).toBe("FACTORY: complete FAIL review-incomplete");
   expect(JSON.stringify(events(f))).toContain("1 of 1 part files");
   // A review that names another file only is no better; a proper one passes.
-  const other = factory(f, ["complete", "demo", "--verify", "--no-push"], plan({ station: "feature-review", report: { read: ["docs/features/demo/spec.md"] } }));
+  const other = decided(f, ["complete", "demo", "--verify", "--no-push"], plan({ station: "feature-review", report: { read: ["docs/features/demo/spec.md"] } }));
   expect(other.machine).toBe("FACTORY: complete FAIL review-incomplete");
-  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"]);
+  const ok = decided(f, ["complete", "demo", "--verify", "--no-push"]);
   expect(ok.status, ok.text).toBe(0);
   expect(completion(f)).toContain("review-pass");
 });
 
-test("E2E-74: complete: a failing feature review gets one completion fix and one more review; a second FAIL is stop feature-review-failed, and a repeated run makes no second fix", () => {
-  const f = makeRepo();
+test("E2E-74: complete: a rejected feature review ends it with the reviewer's full text; the next run builds, tests and reviews again", () => {
+  const f = withOrigin();
   allStepsDone(f);
-  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"], plan({ ...REVIEW_FAILS, attempt: 1 }, FIX_B));
+  const before = stations(f).length;
+  const bad = factory(f, ["complete", "demo", "--verify", "--no-push"], plan(REVIEW_FAILS));
+  expect(bad.machine).toBe("FACTORY: complete FAIL feature-review-failed");
+  expect(stations(f).slice(before)).toEqual(["feature-review"]);
+  expect(stopFile(f)).toContain("the card is wrong");
+  expect(stopFile(f)).toContain("FAIL blocking src/b.ts:3 wrong column");
+  expect(stopFile(f)).toContain(".run-logs/demo/reports/feature-review-feature-a1.json");
+  expect(factory(f, ["decide", "demo", "--why", "the column"]).status).toBe(0);
+  expect(send(f, "fix", 2, FIX_B).status).toBe(0);
+  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"]);
   expect(ok.status, ok.text).toBe(0);
-  expect(stations(f).slice(-3)).toEqual(["feature-review", "fix", "feature-review"]);
-  expect((calls(f).at(-2) as string[])[1]).toContain("Brief: .run-logs/demo/reports/feature-review-feature-a1.json");
   expect((calls(f).at(-1) as string[])[1]).toContain("Attempt: 2.");
-  expect(completion(f)).toEqual(["e2e-pass", "review-fix", "review-pass"]);
-
-  const g = withOrigin();
-  allStepsDone(g);
-  const bad = factory(g, ["complete", "demo", "--verify", "--pr"], plan(REVIEW_FAILS, FIX_B));
-  expect(bad.status, bad.text).toBe(1);
-  expect(bad.machine).toMatch(/^FACTORY: complete FAIL feature-review-failed \(opened draft pull request /);
-  expect(stations(g).filter((s) => s === "fix")).toHaveLength(1);
-  expect(stations(g).filter((s) => s === "feature-review")).toHaveLength(2);
-  const body = (ghCalls(g).find((a) => a.includes("POST")) ?? []).find((a) => a.startsWith("body=")) ?? "";
-  expect(body).toContain("FAIL blocking src/b.ts:3 wrong column"); // the failing lines, nothing else of the report
-  expect(body).not.toContain("the card is wrong");
-  const again = factory(g, ["complete", "demo", "--verify", "--no-push"], plan(REVIEW_FAILS, FIX_B));
-  expect(again.machine).toBe("FACTORY: complete FAIL feature-review-failed");
-  expect(stations(g).filter((s) => s === "fix")).toHaveLength(1);
+  expect(verifyCalls(f)).toHaveLength(2); // the code changed, so the tests ran again before the second review
+  expect(completion(f)).toEqual(["e2e-pass", "e2e-pass", "review-pass"]);
 });
 
-test("E2E-75: complete: a blocked or failing completion fix stops with completion-fix-failed; the preconditions are refused", () => {
-  const f = makeRepo();
-  allStepsDone(f);
-  const blocked = factory(f, ["complete", "demo", "--verify", "--no-push"], { ...plan({ station: "fix", status: "BLOCKED" }), VERIFY_PLAN: "[1]" });
-  expect(blocked.machine).toBe("FACTORY: complete FAIL completion-fix-failed");
-  expect(fs.readFileSync(path.join(f.dir, ".run-logs/demo/stop.md"), "utf8")).toContain("Reason: completion-fix-failed");
+test("E2E-75: complete: a fix whose gate fails is one more failure of the completion, with no test run after it; the preconditions are refused", () => {
   const g = makeRepo();
   allStepsDone(g);
-  const gate = factory(g, ["complete", "demo", "--verify", "--no-push"], { ...plan(FIX_B), VERIFY_PLAN: "[1]", FIX_MECH: "FAIL" });
-  expect(gate.machine).toBe("FACTORY: complete FAIL completion-fix-failed");
-  expect(verifyCalls(g)).toHaveLength(1); // no second run after a fix that did not pass
+  expect(factory(g, ["complete", "demo", "--verify", "--no-push"], { VERIFY_PLAN: "[1]" }).status).toBe(1);
+  expect(factory(g, ["decide", "demo", "--why", "x"]).status).toBe(0);
+  expect(send(g, "fix", 2, FIX_B).status).toBe(0);
+  const gate = factory(g, ["complete", "demo", "--verify", "--no-push"], { FIX_MECH: "FAIL" });
+  expect(gate.machine).toMatch(/^FACTORY: complete FAIL mech-fail/);
+  expect(stopFile(g)).toContain("decision 2 of 3 for the completion");
+  expect(verifyCalls(g)).toHaveLength(1);
   // Preconditions.
   const h = makeRepo();
   expect(factory(h, ["complete", "demo", "--verify"]).machine).toBe("FACTORY: complete REFUSED steps-not-committed 1,2");
@@ -467,8 +468,8 @@ test("E2E-77: complete --finish is refused `completion-not-verified` (stop.md ke
   write(f.dir, ".run-logs/demo/completion.md", "## Summary\n\nDone.\n");
   // Never verified.
   expect(factory(f, ["complete", "demo", "--finish", "--no-push"]).machine).toBe("FACTORY: complete REFUSED completion-not-verified");
-  // The feature review failed twice: a stop, and --finish does not clear it.
-  const bad = factory(f, ["complete", "demo", "--verify", "--no-push"], plan(REVIEW_FAILS, FIX_B));
+  // The feature review failed: a stop, and --finish does not clear it.
+  const bad = factory(f, ["complete", "demo", "--verify", "--no-push"], plan(REVIEW_FAILS));
   expect(bad.machine).toBe("FACTORY: complete FAIL feature-review-failed");
   const refused = factory(f, ["complete", "demo", "--finish", "--no-push"]);
   expect(refused.machine).toBe("FACTORY: complete REFUSED completion-not-verified");
@@ -486,26 +487,6 @@ test("E2E-77: complete --finish is refused `completion-not-verified` (stop.md ke
   expect(subjects(g)[0]).toBe("docs(demo): mark implementation complete");
 });
 
-test("E2E-78: complete: after a review fix the build and the feature's spec run again before the second review; a failing run is stop completion-e2e-failed", () => {
-  const f = makeRepo();
-  allStepsDone(f);
-  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"], plan({ ...REVIEW_FAILS, attempt: 1 }, FIX_B));
-  expect(ok.status, ok.text).toBe(0);
-  expect(stations(f).slice(-3)).toEqual(["feature-review", "fix", "feature-review"]);
-  expect(verifyCalls(f)).toHaveLength(2); // the first run, and the one after the fix
-  expect((calls(f).at(-1) as string[])[1]).toContain(`Brief: ${BRIEFS}/feature-review-input.md`);
-  expect(fs.readFileSync(path.join(f.dir, BRIEFS, "feature-review-input.md"), "utf8")).toContain(`${BRIEFS}/completion-2.txt`);
-  const reviewPass = events(f).filter((e) => e.type === "completion" && e.outcome === "review-pass");
-  expect(reviewPass).toHaveLength(1);
-  expect(reviewPass[0].detail).toBe(git(f.dir, "rev-parse", "HEAD").trim());
-
-  const g = makeRepo();
-  allStepsDone(g);
-  const bad = factory(g, ["complete", "demo", "--verify", "--no-push"], { ...plan({ ...REVIEW_FAILS, attempt: 1 }, FIX_B), VERIFY_PLAN: "[0,1]" });
-  expect(bad.machine).toBe("FACTORY: complete FAIL completion-e2e-failed");
-  expect(stations(g).filter((s) => s === "feature-review")).toHaveLength(1); // no second review of code that does not build
-  expect(completion(g)).toEqual(["e2e-pass", "review-fix"]);
-});
 
 test("E2E-79: complete --finish renews the log in a new commit when a completion fix came after the mark commit", () => {
   const f = makeRepo();
@@ -525,11 +506,17 @@ test("E2E-79: complete --finish renews the log in a new commit when a completion
   expect(factory(f, ["complete", "demo", "--finish", "--no-push"]).machine).toBe("FACTORY: complete OK already committed (not pushed)");
 });
 
-test("E2E-80: complete: a blocked completion fix has its dirty files discarded (the reports stay for the stop)", () => {
+test("E2E-80: complete: a blocked fix leaves its work for the orchestrator to judge; `discard completion` throws it away and keeps the reports", () => {
   const f = makeRepo();
   allStepsDone(f);
-  const blocked = factory(f, ["complete", "demo", "--verify", "--no-push"], { ...plan({ station: "fix", status: "BLOCKED", write: { "src/b.ts": "export const b = 99;\n" } }), VERIFY_PLAN: "[1]" });
-  expect(blocked.machine).toBe("FACTORY: complete FAIL completion-fix-failed");
+  expect(factory(f, ["complete", "demo", "--verify", "--no-push"], { VERIFY_PLAN: "[1]" }).status).toBe(1);
+  expect(factory(f, ["decide", "demo", "--why", "x"]).status).toBe(0);
+  const blocked = send(f, "fix", 2, { status: "BLOCKED", write: { "src/b.ts": "export const b = 99;\n" } });
+  expect(blocked.status).toBe(3);
+  expect(blocked.machine).toBe("FACTORY: send BLOCKED fix-blocked");
+  expect(stopFile(f)).toContain("decision 2 of 3 for the completion");
+  expect(factory(f, ["check-tree", "demo"]).machine).toBe("FACTORY: check-tree OK clean apart from the work of a fix after the last step");
+  expect(factory(f, ["discard", "demo", "completion"]).status).toBe(0);
   expect(fs.readFileSync(path.join(f.dir, "src/b.ts"), "utf8")).toBe("export const b = 2;\n");
   expect(git(f.dir, "status", "--porcelain").trim()).toBe("M docs/features/demo/events.jsonl");
   expect(fs.readdirSync(path.join(f.dir, ".run-logs/demo/reports")).some((n) => n.startsWith("fix-2-"))).toBe(true);
@@ -575,20 +562,4 @@ test("E2E-74c: complete: the feature review's index lists every guard of the sli
   const h = makeRepo();
   guarded(h);
   expect(factory(h, ["complete", "demo", "--verify", "--no-push"], plan({ station: "feature-review", report: { guards: [] } })).machine).toBe("FACTORY: complete FAIL review-incomplete");
-});
-
-test("E2E-155: the one completion fix per phase is counted per last Step: a fix used while an earlier Step was last leaves a new last Step its own", () => {
-  const f = makeRepo();
-  allStepsDone(f);
-  // A review fix was used when Step 1 was the last Step (before Step 2 was added, as a thermos fix Step is).
-  const file = path.join(f.dir, "docs/features/demo/events.jsonl");
-  fs.appendFileSync(file, JSON.stringify({ v: 1, ts: new Date().toISOString(), run: "r-old", type: "completion", slug: "demo", step: 1, station: null, attempt: null, outcome: "review-fix", model: null, tokens: null, durationMs: null, session: null, detail: null }) + "\n");
-  const ok = factory(f, ["complete", "demo", "--verify", "--no-push"], plan({ ...REVIEW_FAILS, attempt: 1 }, FIX_B));
-  expect(ok.status, ok.text).toBe(0);
-  expect(stations(f).slice(-3)).toEqual(["feature-review", "fix", "feature-review"]);
-  // Step 2's own fix is now used: another failing review is a stop at once, with no second fix.
-  const before = stations(f).filter((s) => s === "fix").length;
-  const bad = factory(f, ["complete", "demo", "--verify", "--no-push"], plan(REVIEW_FAILS, FIX_B));
-  expect(bad.machine).toBe("FACTORY: complete FAIL feature-review-failed");
-  expect(stations(f).filter((s) => s === "fix")).toHaveLength(before);
 });

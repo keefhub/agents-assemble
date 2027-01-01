@@ -361,7 +361,7 @@ export function runId(slug: string): string {
   return id;
 }
 
-export type EventType = "dispatch" | "fault" | "gate" | "red" | "commit" | "stop" | "completion" | "diagnosis";
+export type EventType = "dispatch" | "fault" | "gate" | "red" | "commit" | "stop" | "completion" | "diagnosis" | "decision";
 export type Tokens = { in: number; out: number; cacheRead: number; cacheWrite: number };
 export type EventInput = {
   type: EventType;

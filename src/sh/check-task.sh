@@ -56,7 +56,7 @@
 #                    The CHECK_ESCALATE environment variable is the same thing; the argument exists
 #                    so the gate is a single `npm` command with no environment to set
 #   CHECK_LOCKED_DIR  the conveyor's copy of the Step's tests as the red check left them (empty: no lock but the index)
-#   CHECK_OLD_TESTS   old test files changed on purpose (the Step's Retires, or a diagnosis): they join the manifest, and a title in
+#   CHECK_OLD_TESTS   old test files changed on purpose (the Step's Retires, or a test author the orchestrator sent): they join the manifest, and a title in
 #                    them may carry another feature's E2E- id
 #   CHECK_ALSO_RUN    e2e spec files to run besides the Step's own commands
 #   CHECK_SKIP_RUN=1 TEST FIXTURES ONLY. Skips typecheck, lint, build and the Step's single-test

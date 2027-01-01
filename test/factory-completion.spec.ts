@@ -69,11 +69,11 @@ test("E2E-152: the feature reviewer and the risk reviewer carry the structure le
   expect(feature).toMatch(/not a style linter/);
 });
 
-test("E2E-153: a completion fix may change an earlier Step's file of the slice, never a file no Step lists (needs the gates.ts and step.ts edit)", () => {
+test("E2E-153: a fix after the last Step may change an earlier Step's file of the slice, never a file no Step lists", () => {
   const f = makeRepo();
   allStepsDone(f);
-  write(f.dir, `${BRIEFS}/completion.txt`, "the review found a defect in step 1's file\n");
-  const earlier = factory(f, ["step", "demo", "2", "--fix", `${BRIEFS}/completion.txt`, "--no-push"], plan({ station: "fix", write: { "src/a.ts": "export const a = 7;\n" } }));
+  write(f.dir, "src/a.ts", "export const a = 7;\n");
+  const earlier = factory(f, ["step", "demo", "2", "--completion-fix", "--no-push"]);
   expect(earlier.status, earlier.text).toBe(0);
   expect(earlier.machine).toMatch(/^FACTORY: step OK committed /);
   expect(git(f.dir, "log", "-1", "--format=%s")).toContain("fix(demo): step 2 completion fix");
@@ -81,8 +81,8 @@ test("E2E-153: a completion fix may change an earlier Step's file of the slice, 
 
   const g = makeRepo();
   allStepsDone(g);
-  write(g.dir, `${BRIEFS}/completion.txt`, "failed\n");
-  const outside = factory(g, ["step", "demo", "2", "--fix", `${BRIEFS}/completion.txt`, "--no-push"], plan({ station: "fix", write: { "src/other.ts": "export const o = 1;\n" } }));
+  write(g.dir, "src/other.ts", "export const o = 1;\n");
+  const outside = factory(g, ["step", "demo", "2", "--completion-fix", "--no-push"]);
   expect(outside.status).not.toBe(0);
   expect(outside.machine).toMatch(/path-outside-the-step/);
   expect(git(g.dir, "log", "-1", "--format=%s")).not.toContain("completion fix");

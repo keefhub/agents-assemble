@@ -247,13 +247,13 @@ export function writeRiskReviewInput(slug: string, step: number): string {
 /** The old tests these Steps changed on purpose, each with the Decision that is said to contradict it (empty when there are none). */
 function oldTestSection(slug: string, steps: number[]): string[] {
   const planned = steps.flatMap((step) => readStep(slug, step)?.retires ?? []).map((t) => `- ${t.action} ${t.file} "${t.title}": the Step's Retires cites ${t.decision}`);
-  const found = steps.flatMap((step) => readOldTests(slug, step).changes).map((c) => `- ${c.action.replace("-test", "")} ${c.file} "${c.title}": ${c.decision === "" ? "no Decision, only how it runs may change" : `a diagnosis cites ${c.decision}`}. ${c.why}`);
+  const found = steps.flatMap((step) => readOldTests(slug, step).changes).map((c) => `- ${c.action.replace("-test", "")} ${c.file} "${c.title}": ${c.decision !== "" ? `the change cites ${c.decision}` : c.action === "repair-test" ? "no Decision, only how it runs may change" : c.action === "add-test" ? "a new test, written after the code" : "one of the Step's own tests, no Decision cited"}. The test author: ${c.why}`);
   if (planned.length + found.length === 0) return [];
   return [
     "",
-    "## Old tests changed on purpose",
+    "## Tests changed on purpose after they were locked, and old tests changed",
     "",
-    "Check each: does the Decision it cites really contradict what the old test checked, and does the new test check what the Decision says? If the old test was right, the code broke something: report it `blocking`, with `file` set to the test's file as written here.",
+    "Check each. An old test: does the Decision it cites really contradict what it checked, and does the new test check what the Decision says? One of the Step's own: does it still check its test row in full, and nothing weaker? If the test as it was is right, the code is wrong: report it `blocking`, with `file` set to the test's file as written here.",
     "",
     ...planned,
     ...found,

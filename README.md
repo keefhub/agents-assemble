@@ -153,7 +153,6 @@ sequenceDiagram
     participant T as Test author (Sonnet)
     participant I as Implementer (Sonnet)
     participant G as Mechanical gate
-    participant D as Diagnoser (Sonnet)
     participant R as Risk reviewer (Sonnet)
 
     O->>C: factory step <slug> <N>
@@ -166,32 +165,30 @@ sequenceDiagram
     I-->>C: DONE, with decisions and deviations
     C->>G: check:task (typecheck, lint, build, the Step's tests, static rules)
     G-->>C: MECH PASS · TIER high or low
-    opt a test fails
-        C->>D: why does it fail, and what next?
-        D-->>C: fix the code · change the old test · revise the spec · run it again
-    end
-    alt high tier (Risk high, or an escalation)
+    opt high tier (Risk high, or an escalation)
         C->>R: review the uncommitted diff
-        R-->>C: PASS, or findings → one fix by the implementer
+        R-->>C: PASS, or findings (read-only)
     end
     C->>C: commit feat(<slug>): step N … with Factory-* trailers
     C-->>O: FACTORY: step OK committed <sha>
+    Note over O,C: anything that fails ends the command:<br/>the orchestrator is told what went wrong and decides
 ```
 
-**A failing test is asked about before anything is retried.** The diagnoser says for each one why it fails, and its
-answer picks the next step: fix the code, change an old test that a Decision of the spec made obsolete, repair how a test
-runs, revise the spec, or run it once more. An old test may only be replaced or removed with a Decision that contradicts
-it, and the risk review confirms that. The finished code is kept unless the spec itself has to change. Tests a spec knows
-it makes obsolete are listed up front, in the Step's `Retires` field, and replaced before any code.
+**That path is fixed only while everything passes.** When anything fails (a worker that runs out of time, a red check, the
+gate, a rejected review, a blocked worker), the command stops and tells the **factory orchestrator** what went wrong, in
+full, with where to look. Nothing is retried or fixed by itself, the first time included. The orchestrator looks into it
+and decides freely: send the implementer or the test author with its own instructions, have the spec revised, throw the
+work away, or clean up a leftover server and run it again. It records why, and the same checks judge the result. It cannot
+call a step passed, and an old test may only change what it checks with a Decision of the spec that contradicts it, which
+the risk review confirms.
 
-If an attempt fails (the gate fails twice, or a review still fails after its fix), a fresh implementer gets a second
-attempt with the first one's report. If a worker reports `BLOCKED` on the spec, `factory revise` has the spec writer
-decide the question and amend the Step. The command commits the revision, discards the Step's work and restarts it.
-The limits are counted on disk: **2 attempts per Step, 2 spec revisions and 3 plan corrections per feature**.
+The limits are counted on disk: **3 decisions per failed step**, then the chat session rules, **3 rulings** of 3 more
+decisions each, and then the step is left open for you. Specs have their own: **2 revisions and 3 plan corrections per
+feature**. Every decision, its reason and what came of it is in the feature's `log.md`.
 
 ### Who does what
 
-The model tier follows the role and never changes for a task: when work fails, it is retried or re-scoped instead.
+The model tier follows the role and never changes for a task: when work fails, it is re-scoped or given to another worker instead.
 
 ```mermaid
 flowchart LR
@@ -216,8 +213,8 @@ flowchart LR
     W1 -.-> CS
 ```
 
-- **Orchestrators never write production code or tests**, and never read the spec or a diff. They run commands and
-  decide stops. This keeps their context small across a whole goal.
+- **Orchestrators never write production code or tests.** While everything passes they read no spec and no diff, which
+  keeps their context small across a whole goal. After a failure the factory orchestrator reads whatever helps it decide.
 - **Independence comes from fresh context**, not a stronger model. One worker writes the tests, another makes them
   pass and a third reviews.
 
@@ -239,9 +236,8 @@ fired:
 
 - a file changed outside the Step's manifest
 - a locked test changed in how it runs
-- an old test was replaced, removed or repaired
+- an old test was replaced, removed or repaired, or a locked one changed by the test author
 - the implementer reported a deviation
-- the Step is on its second attempt
 - a test passed before the code existed
 
 The gate's generic checks:
@@ -260,29 +256,30 @@ The gate's generic checks:
 
 ### When something goes wrong
 
-Nothing waits for you. Every stop and blocker goes back to the orchestrator, which decides it and carries on. It
-records its ruling through a spec revision and resumes. The draft pull request a stop opened is updated as the run
-goes, never left waiting.
+Nothing waits for you while somebody else can still decide.
 
 ```mermaid
 flowchart TD
-    X["A Step, a review or a stage stops<br/>(a token from the stop list)"] --> Y["stop.md written · draft PR opened or updated"]
-    Y --> Z{"Does a pre-approved<br/>decision in the intent cover it?"}
-    Z -- yes --> A1["Apply it and resume"]
-    Z -- no --> B1{"Would the fix need an unapproved<br/>dependency or secret, or weaken a test?"}
-    B1 -- no --> C1["Orchestrator decides<br/>ruling recorded via spec revision"] --> D1["Re-run the same command:<br/>it resumes from disk"]
-    B1 -- yes --> E1["The only case for the owner:<br/>said plainly in the pull request"]
+    X["Something fails<br/>the command stops"] --> Y["stop.md: what went wrong, in full,<br/>and where the evidence is"]
+    Y --> O{"<b>factory-orchestrator</b><br/>looks into it and decides:<br/>who, in what order, with what instructions"}
+    O -- "up to 3 decisions per step" --> W["A worker · a spec revision ·<br/>start the step over · clean up and rerun"]
+    W --> R["The same command again:<br/>the same tests, gate and review"]
+    R -- passes --> OK(["committed"])
+    R -- fails --> Y
+    O -- "3 used, or it concerns more than this step" --> S{"<b>Chat session</b> rules<br/>up to 3 times"}
+    S -- "3 more decisions" --> O
+    S -- "3 rulings used, or only you can settle it" --> E["Left open for you:<br/>first in the draft pull request"]
 ```
 
-The tokens are listed in [docs/factory/conveyor.md § Stops](docs/factory/conveyor.md) and the routing table in
-[docs/factory/stop-routing.md](docs/factory/stop-routing.md).
+What a failure can be called is listed in [docs/factory/conveyor.md § Stops](docs/factory/conveyor.md); who decides, and
+the limits, are in [docs/factory/stop-routing.md](docs/factory/stop-routing.md).
 
 ### State lives on disk
 
 A run survives a dead session. Run the same command again and it picks up where it stopped. The state it reads:
 
 - `Factory-*` commit trailers (`Factory-Step: demo/3`, `Factory-Run: …`) say what was committed.
-- `docs/features/<slug>/events.jsonl` holds one event per dispatch, red check, gate, commit and stop. It is committed.
+- `docs/features/<slug>/events.jsonl` holds one event per dispatch, red check, gate, commit, failure and decision. It is committed.
 - `.run-logs/<slug>/` holds step packets, worker reports, briefs, gate verdicts and `stop.md`. It is git-ignored.
 - `docs/features/<slug>/log.md` is rendered from those records at the end.
 
@@ -475,14 +472,14 @@ for reference in `archive/skills/run-this/`.
 
 | Agent | Model | Role |
 | --- | --- | --- |
-| `factory-orchestrator` | Opus | Runs one feature's setup, spec and build stages through the conveyor; decides nothing about code |
+| `factory-orchestrator` | Opus | Runs one feature's setup, spec and build stages through the conveyor, and decides what is done about every failure |
 | `pipeline-designer` | Opus | The one design of a goal: modules, boundaries, shared helpers, extension points |
 | `pipeline-spec-writer` | Sonnet | Writes and revises `spec.md` and `impact.md` from a story |
 | `spec-codebase-verifier` | Sonnet | Checks every claim a spec makes about the code against the repository |
 | `spec-cold-reader` | Sonnet | Reads each Step as the implementer would and reports guesses and open decisions |
 | `pipeline-test-author` | Sonnet | Writes a Step's failing tests before any code |
 | `pipeline-implementer` | Sonnet | Makes the locked tests pass; fixes named findings |
-| `pipeline-diagnoser` | Sonnet | Says why a failing test fails and what to do next; read-only |
+| `pipeline-diagnoser` | Sonnet | A second pair of eyes the factory orchestrator may send: why a test fails; read-only |
 | `pipeline-risk-reviewer` | Sonnet | Reviews a high-tier Step's diff before it is committed |
 | `pipeline-feature-reviewer` | Sonnet | Reviews a whole slice once, at completion |
 | `pipeline-decomposer` | Sonnet | Splits an intent into slices |
@@ -505,17 +502,19 @@ workers run whether or not the plugin is enabled.
 ### Conveyor commands
 
 `npm run factory -- <command>`. Every command prints human lines and ends with one machine line,
-`FACTORY: <command> OK|FAIL|REFUSED …`. The exit status is 0 for OK, 1 for FAIL and 2 for REFUSED. The full contract,
+`FACTORY: <command> OK|FAIL|REFUSED|BLOCKED …`. The exit status is 0 for OK, 1 for FAIL, 2 for REFUSED and 3 for BLOCKED. The full contract,
 command by command, is in [docs/factory/conveyor.md](docs/factory/conveyor.md).
 
 | Command | What it does |
 | --- | --- |
 | `step <slug> <N> [--pr] [--no-push]` | One Step end to end: packet, tests, red, implement, gate, review if high tier, commit, push |
-| `revise <slug> --brief <report>` | A blocked Step: the spec writer decides, the spec is revised and committed, the Step restarts |
-| `complete <slug> --verify` / `--finish` | The build, the slice's own e2e spec, the older specs it can break and the feature review, each with at most one fix; then the completion commit |
+| `decide <slug> --why <file>` | Record what was decided about the last failure, and why; counts the decisions and the rulings (`--by chat`) |
+| `send <station> <slug> <N> --brief <file>` | One worker with the orchestrator's own instructions |
+| `revise <slug> --brief <report>` | The spec is wrong: the spec writer settles it, the spec is revised and committed, the Step restarts |
+| `complete <slug> --verify` / `--finish` | The build, the slice's own e2e spec, the older specs it can break and the feature review; then the completion commit |
 | `design <goal>` | The design stage: designer, lint, review, design tests, commit |
 | `brief <slug>` | Where a run stands: steps done, the current step, the last gate, open stops, limits used |
-| `check-tree <slug>` / `discard <slug> <N\|current>` | Is the tree clean apart from the factory's files? Throw away a Step's work by path |
+| `check-tree <slug>` / `discard <slug> <N\|current\|completion>` | Is the tree clean apart from the factory's files? Throw away a Step's work by path |
 | `affected <path>…` / `--slug <slug>` | The older e2e specs a change can break, and how each is reached |
 | `stop <slug> <token>` | Record a stop (`stop.md`, an event, a draft pull request with `--pr`) |
 | `decisions <slug>…` | The decisions that narrow what was asked |
@@ -644,6 +643,7 @@ on commands or stop tokens. The plugin updates through the marketplace; `/plugin
 | `SKIP LOCAL no .claude/check-task.local.sh` | Not an error: only the generic gate checks ran. Add the file to enforce house rules |
 | The guard refuses `gh pr create` | The pull request's base is not `baseBranch`. Pass `--base <baseBranch>` |
 | `/ship-this` is not found | The plugin is not enabled: check `enabledPlugins` in `.claude/settings.json`, then run `/plugin` |
+| `REFUSED needs-a-decision` | The last failure of this step is undecided. The `NEXT:` line above it says whose turn it is and the `decide` command that records the answer; `.run-logs/<slug>/stop.md` says what went wrong |
 | A run stopped and the session died | Run the same command again. It resumes from the commit trailers and `events.jsonl` |
 
 ---
@@ -654,7 +654,7 @@ on commands or stop tokens. The plugin updates through the marketplace; `/plugin
 npm install
 npm run typecheck      # tsc over src/ and test/
 npm run check:plugin   # manifests, agent and skill front matter, cited paths and links
-npm test               # 239 Playwright tests, Node only (no browser), about 3 minutes
+npm test               # 251 Playwright tests, Node only (no browser), about 4 minutes
 npm run smoke          # pack, install in a fresh repository, run every script the skills call
 ```
 

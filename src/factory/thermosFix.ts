@@ -17,8 +17,8 @@
 //      retry never meets `spec-dirty` (which stays for edits that were there before the command ran). It commits spec.md (and impact.md) as `docs(<slice>): add a thermos fix step
 //      (<id>)` (stage `thermos-fix`). That commit is neither a plan correction nor a rule revision (their counts grep other
 //      subjects). A new existing screen in the Step is allowed, and printed.
-//   5. the Step is built by `step` (tests, red, implement, gate, risk review, commit). BLOCKED: the Step's partial work is
-//      discarded and the stop is `thermos-fix-refused` (the plan is not renegotiated here). Any FAIL is a stop `step` already wrote.
+//   5. the Step is built by `step` (tests, red, implement, gate, risk review, commit). Any failure is one `step` recorded: the
+//      factory-orchestrator decides it, and this command, run again, resumes at the Step.
 //   6. the slice is verified again: `complete --verify`, then `complete --finish` (a short completion.md is written when none).
 //   7. recorded as a `completion` event of the goal with outcome `thermos-fix`; OK
 //      `thermos fix <id>: step <N> of <slice> committed <sha>, slice re-verified`.
@@ -29,30 +29,13 @@ import path from "node:path";
 import { cmdComplete } from "./complete";
 import { runOrder } from "./designModel";
 import { cmdDispatch } from "./dispatch";
+import { clearStop, requireDecision } from "./ledger";
 import { listedPaths, newScreens, ruleText } from "./planCorrection";
 import { appendEvent, capture, checkSlug, commitFailure, commitPaths, git, gitLiteral, goalScope, lastFeatureAttempt, parseArgs, pushHead, readEvents, readJson, refuse, requireWorkBranch, runDir, say, takeLock, warn, writeFileDeep } from "./lib";
 import { THERMOS_FIX_HEADING, specPath } from "./spec";
 import { cmdStep } from "./step";
 import { failWithStop } from "./stop";
-import { cmdCheckTree, discardStep, stepManifest } from "./tree";
-
-/** Copies Step N's BLOCKED reports to `.run-logs/<slice>/blocked/thermos-<id>/` (kept by `discard`) and returns the
- *  lines that name each blocked station and its summary, for the stop's detail. */
-export function keepBlockedReports(slice: string, step: number, id: string): string[] {
-  const from = path.join(runDir(slice), "reports");
-  if (!fs.existsSync(from)) return [];
-  const to = path.join(runDir(slice), "blocked", `thermos-${id.toLowerCase()}`);
-  const lines: string[] = [];
-  for (const f of fs.readdirSync(from).sort()) {
-    if (!new RegExp(`^[a-z]+(?:-[a-z]+)*-${step}-a\\d+\\.json$`).test(f)) continue;
-    const report = readJson<{ status?: string; summary?: string }>(path.join(from, f));
-    if (report?.status !== "BLOCKED") continue;
-    fs.mkdirSync(to, { recursive: true });
-    fs.copyFileSync(path.join(from, f), path.join(to, f));
-    lines.push(`blocked report kept: ${path.join(to, f)}`, ...(report.summary === undefined ? [] : [`reason: ${report.summary}`]));
-  }
-  return lines;
-}
+import { cmdCheckTree } from "./tree";
 
 export const FINDING_ID = /^[A-Z][A-Z0-9]*\d+$/;
 /** `bug`: a bug, regression, security issue or broken rule (the Step adds the one e2e file); `structure`: anything else (no e2e file). */
@@ -193,10 +176,11 @@ export function cmdThermosFix(args: string[]): string {
 
   const noPush = p.bools.has("no-push");
   const pr = p.bools.has("pr") && !noPush ? branch : null;
-  const stop = (reason: string, lines: string[]): never => failWithStop(slice, reason, lines, { detailName: `stop-detail-thermos-fix-${id.toLowerCase()}`, branch: pr, step: null });
+  const stop = (reason: string, lines: string[]): never => failWithStop(slice, reason, lines, { detailName: `stop-detail-thermos-fix-${id.toLowerCase()}`, branch: pr, step: null, where: "completion" });
   const spec = specPath(slice);
   const impact = `docs/features/${slice}/impact.md`;
-  fs.rmSync(path.join(runDir(slice), "stop.md"), { force: true }); // a resumed run is no longer stopped
+  requireDecision(slice, "completion");
+  clearStop(slice); // a resumed run is no longer stopped
 
   // ---- resume, or the Step ----
   /** The `thermos-fix` completion event of the goal, once per finding (a rerun that finds the work done writes it when it is missing). */
@@ -254,7 +238,7 @@ export function cmdThermosFix(args: string[]): string {
       if (!tracked) fs.rmSync(impact, { force: true });
     };
     try {
-      const d = capture(() => cmdDispatch(["spec-revise", slice, "--attempt", String(attempt), "--brief", writerBrief, "--reason", `thermos-fix:${id}`]));
+      const d = capture(() => cmdDispatch(["spec-revise", slice, "--attempt", String(attempt), "--brief", writerBrief, "--reason", `thermos-fix:${id}`, "--once"]));
       if (d.finish !== null) {
         if (d.finish.verdict === "REFUSED") throw d.finish;
         return stop("station-fault", d.lines);
@@ -285,17 +269,7 @@ export function cmdThermosFix(args: string[]): string {
   // ---- build it ----
   const flags = [...(pr === null ? [] : ["--pr"]), ...(noPush ? ["--no-push"] : [])];
   const s = capture(() => cmdStep([slice, String(step), ...flags]));
-  if (s.finish !== null) {
-    if (s.finish.verdict === "BLOCKED") {
-      // The blocked worker's reason is kept before the discard deletes the step's reports, so the stop says why.
-      const kept = keepBlockedReports(slice, step, id);
-      // The blocked Step's partial work is thrown away (the Step's own manifest, its run logs too), so a retry starts clean.
-      const d = capture(() => discardStep(slice, step, stepManifest(slice, step) ?? [], true));
-      const note = d.finish === null ? `its work in the tree was discarded (${d.result})` : `its work in the tree was kept (${d.finish.reason})`;
-      return stop("thermos-fix-refused", [`step ${step} was BLOCKED (${s.finish.reason}); the plan is not renegotiated here; ${note}`, ...kept, ...s.lines]);
-    }
-    throw s.finish; // a FAIL is a stop `step` already wrote; a REFUSED is plain
-  }
+  if (s.finish !== null) throw s.finish; // recorded by `step`, and the factory-orchestrator's to decide; this command then resumes at the Step
 
   // ---- verify the slice again ----
   for (const mode of ["--verify", "--finish"]) {

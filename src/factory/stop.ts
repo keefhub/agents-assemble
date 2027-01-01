@@ -4,32 +4,57 @@ import fs from "node:fs";
 import path from "node:path";
 import { appendEvent, capture, checkSlug, fail, git, parseArgs, pushHead, refuse, requireWorkBranch, runDir, runId, say, scopeOf, scopeOfSlug, sh, takeLock, writeBrief, writeFileDeep, type Scope } from "./lib";
 import { cmdBrief } from "./brief";
+import { historyLines, ledgerOf, nameOf, nextLines, usedUp, type Where } from "./ledger";
+import { failLines } from "./privacy";
 import { isKnownStop, stopTokenFor } from "./stops";
 import { loadConfig } from "./config";
 
 const REASON = /^[a-z0-9][a-z0-9-]*$/;
 
-/** Writes .run-logs/<slug>/stop.md and the `stop` event. Returns the text written. The reason is a token of stops.ts. */
-export function writeStop(s: string | Scope, reason: string, detailFile?: string): string {
+/** Writes .run-logs/<slug>/stop.md and the `stop` event. Returns the text written. The reason is a token of stops.ts. With
+ *  `where` (a Step or the completion) it is a failure the factory-orchestrator decides (ledger.ts): the text then also says where
+ *  the evidence is, what was decided before, and whose turn it is. */
+export function writeStop(s: string | Scope, reason: string, detailFile?: string, where?: Where, step?: number | null): string {
   const scope = scopeOf(s);
   const slug = scope.slug;
   if (!REASON.test(reason)) return refuse("bad-reason");
   if (!isKnownStop(reason)) return refuse("unknown-stop-token");
   if (detailFile !== undefined && !fs.existsSync(detailFile)) return refuse("detail-missing");
+  appendEvent({ type: "stop", slug: scope, step: where === undefined ? null : (step ?? null), station: where === "completion" ? where : null, outcome: reason, detail: detailFile === undefined ? null : path.basename(detailFile) });
+  const next = where === undefined ? [] : nextLines(slug, where, ledgerOf(slug, where));
   const body = [
     `# Stop: ${slug}`,
     "",
     `- Reason: ${reason}`,
     `- Time: ${new Date().toISOString()}`,
     `- Run: ${runId(slug)}`,
-    ...(detailFile === undefined ? [] : ["", "## Detail", "", fs.readFileSync(detailFile, "utf8").trimEnd()]),
+    ...next.map((l) => `- ${l}`),
+    ...(detailFile === undefined ? [] : ["", "## What went wrong", "", fs.readFileSync(detailFile, "utf8").trimEnd()]),
+    ...(where === undefined ? [] : evidence(slug, where)),
     "",
   ].join("\n");
   const file = path.join(runDir(slug), "stop.md");
   writeFileDeep(file, body);
-  appendEvent({ type: "stop", slug: scope, outcome: reason, detail: detailFile === undefined ? null : path.basename(detailFile) });
   say(`wrote ${file}`);
+  for (const l of next) say(l);
   return body;
+}
+
+/** Where to look, as paths: the code names no cause and no agent, that is the decision. */
+function evidence(slug: string, where: Where): string[] {
+  const dir = runDir(slug);
+  const before = historyLines(slug, where, ledgerOf(slug, where));
+  return [
+    "",
+    "## Where to look",
+    "",
+    `- The plan: docs/features/${slug}/spec.md${where === "completion" ? "" : ` (Step ${where})`}`,
+    `- Everything each worker ran and said, a file per worker: ${dir}/workers/`,
+    `- What the workers reported: ${dir}/reports/; what they were told: ${dir}/briefs/`,
+    `- What happened so far: docs/features/${slug}/events.jsonl`,
+    `- The work in the tree: \`git status\` and \`git diff\``,
+    ...(before.length === 0 ? [] : ["", `## Decided before on ${nameOf(where)}`, "", ...before]),
+  ];
 }
 
 /** `owner/repo` from the origin's configured address (https, ssh, scp-like or a plain path: the last two segments). */
@@ -50,33 +75,6 @@ export function gh(args: string[]): { ok: boolean; out: string; err: string } {
 const MAX_BODY = 60_000;
 
 export type StopMeta = { step?: number | null; attempt?: number | null; detailFile?: string };
-
-// A pull request body is read by people and kept: only what names the failure. No gate or test output, no environment value.
-const FAIL_LINE = /^\s*(?:FAIL\b|NOT PROVEN\b|PASSES before the code\b|REFUSED\b|MECH: FAIL|[\u2718\u00d7\u2717] |\d+\) )/;
-const ENV_LIKE = /\b[A-Z][A-Z0-9_]{2,}=\S|stand-in:|:\/\/|\/tmp\/|\/home\/|\/root\//;
-// A secret's shape: a long token-like run (a key, a JWT segment, a hash), `KEY: "value"` or a quoted JSON pair under a secret-sounding name, a bearer value.
-const SECRET_LIKE = /[A-Za-z0-9_-]{24,}|["']?[\w-]*(?:key|token|secret|passw|credential|auth)[\w-]*["']?\s*[:=]\s*["'][^"']+["']|\bbearer\s+\S{8,}/i;
-
-/** The failing lines of a detail text: at most 10, each cut at 200 characters, none that looks like an environment value, a secret or a path outside the repo. */
-export function failLines(text: string): string[] {
-  const out: string[] = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd();
-    if (!FAIL_LINE.test(line) || ENV_LIKE.test(line) || SECRET_LIKE.test(line) || out.includes(line.slice(0, 200))) continue;
-    out.push(line.slice(0, 200));
-    if (out.length === 10) break;
-  }
-  return out;
-}
-
-/** One line of a worker's own reason (a BLOCKED or FAIL report's summary) for an event's detail: the first line, cut at
- *  160 characters, or null when it looks like an environment value, a secret or a path outside the repo. */
-export function eventWhy(text: unknown): string | null {
-  if (typeof text !== "string") return null;
-  const line = text.trim().split("\n")[0].trimEnd().slice(0, 160);
-  if (line === "" || ENV_LIKE.test(line) || SECRET_LIKE.test(line)) return null;
-  return line;
-}
 
 function prFacts(slug: string, reason: string, meta: StopMeta): string[] {
   const facts = [`- Token: \`${reason}\``, `- Run: ${runId(slug)}`];
@@ -173,22 +171,31 @@ export function openDraftPr(slug: string, reason: string, meta: StopMeta, branch
 
 /** The stop of a failed command: writes it and, when `branch` is given, opens or updates the draft pull request. A pull
  *  request fault never hides the stop's own reason; the note it returns goes after the reason on the machine line. */
-export function recordStop(s: string | Scope, reason: string, detailFile: string, branch: string | null, meta: StopMeta = {}): string {
+function recordStop(s: string | Scope, reason: string, detailFile: string, branch: string | null, meta: StopMeta, where?: Where): string {
   const slug = scopeOf(s).slug;
-  writeStop(s, reason, detailFile);
-  if (branch === null) return "";
+  writeStop(s, reason, detailFile, where, meta.step);
+  // A failure the orchestrator still decides is not news for a pull request: only one it could not settle is.
+  if (branch === null || (where !== undefined && !usedUp(ledgerOf(slug, where)))) return "";
   const c = capture(() => openDraftPr(slug, reason, { ...meta, detailFile }, branch));
   return c.finish === null ? ` (${c.result})` : ` (draft pull request not opened: ${c.finish.reason})`;
 }
 
-/** Ends a run that failed after work was done: the real stop token (an unknown one becomes `step-failed`, the reason
- *  kept in the detail), the detail file, `stop.md`, the event and, with `branch`, the draft pull request. Always throws FAIL. */
-export function failWithStop(s: string | Scope, reason: string, lines: string[], o: { detailName: string; branch: string | null; step?: number | null; attempt?: number | null }): never {
+export type StopOptions = { detailName: string; branch: string | null; step?: number | null; attempt?: number | null; where?: Where };
+
+/** Records a failure: the real stop token (an unknown one becomes `step-failed`, the reason kept in the detail), the detail in
+ *  full, `stop.md`, the event and, when it is no longer the orchestrator's to decide, the draft pull request. Returns the token and the note. */
+export function recordFailure(s: string | Scope, reason: string, lines: string[], o: StopOptions): string {
   const slug = scopeOf(s).slug;
   const token = stopTokenFor(reason);
-  const detail = writeBrief(slug, o.detailName, `Stopped: ${token}`, token === reason.split(" ")[0] ? lines : [`reason: ${reason}`, ...lines]);
-  const note = recordStop(s, token, detail, o.branch, { step: o.step, attempt: o.attempt });
-  return fail(`${token}${note}`);
+  const detail = path.join(runDir(slug), "briefs", `${o.detailName}.md`);
+  // In full: whoever decides reads this file, and a cut line may be the one that says why.
+  writeFileDeep(detail, `# Stopped: ${token}\n\n\`\`\`\n${(token === reason.split(" ")[0] ? lines : [`reason: ${reason}`, ...lines]).join("\n")}\n\`\`\`\n`);
+  return `${token}${recordStop(s, token, detail, o.branch, { step: o.step, attempt: o.attempt }, o.where)}`;
+}
+
+/** Ends a run that failed after work was done: the failure is recorded, then FAIL. */
+export function failWithStop(s: string | Scope, reason: string, lines: string[], o: StopOptions): never {
+  return fail(recordFailure(s, reason, lines, o));
 }
 
 export function cmdStop(args: string[]): string {

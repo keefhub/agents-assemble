@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { checkSlug, checkStep, committedSteps, gitLiteral, isNoise, parseArgs, refuse, fail, requireWorkBranch, runDir, say, statusEntries, takeLock, warn, writeBrief, type StatusEntry } from "./lib";
+import { failed } from "./ledger";
 import { lockDir } from "./locks";
 import { oldTestFiles } from "./oldTests";
 import { inManifest, listSteps, readStep, specPath } from "./spec";
@@ -20,6 +21,9 @@ export function stepManifest(slug: string, step: number): string[] | null {
   const files = info.files.map((f) => f.path);
   return [...files, ...info.tests, ...oldTestFiles(slug, step), ...(files.includes("package.json") ? ["package-lock.json"] : [])];
 }
+
+/** The paths a fix after the last Step may leave in the tree: the files of any Step of the slice. */
+export const sliceManifest = (slug: string): string[] => [...new Set((listSteps(slug) ?? []).flatMap((s) => stepManifest(slug, s) ?? []))];
 
 /** The first Step of the spec that has no commit (null when every one has, or the spec has no Section 8). */
 export function currentStep(slug: string): number | null {
@@ -81,7 +85,8 @@ export function cmdCheckTree(args: string[]): string {
   const slug = checkSlug(p.positional[0]);
   if (p.positional.length > 1) refuse("too-many-arguments");
   const current = currentStep(slug);
-  const manifest = current === null ? [] : (stepManifest(slug, current) ?? []);
+  // Every Step committed: only a completion that failed has work of its own in the tree (what the workers sent since left there).
+  const manifest = current !== null ? (stepManifest(slug, current) ?? []) : failed(slug)?.where === "completion" ? sliceManifest(slug) : [];
   const dirt = classify(slug, manifest, [specPath(slug), `docs/features/${slug}/impact.md`]);
   if (dirt.outside.length > 0) {
     const lines = dirt.outside.map(show);
@@ -91,19 +96,29 @@ export function cmdCheckTree(args: string[]): string {
     return refuse("dirty-tree");
   }
   if (dirt.step.length > 0) {
+    if (current === null) return "clean apart from the work of a fix after the last step";
     say(`step ${current} has uncommitted work of its own (${dirt.step.length} path(s)); \`step\` resumes it`);
     return `clean apart from the work of step ${current}`;
   }
   return "clean";
 }
 
-/** `factory discard <slug> <N|current>`: throws away Step N's uncommitted work, by path, and its run-log files.
+/** `factory discard <slug> <N|current|completion>`: throws away Step N's uncommitted work, by path, and its run-log files
+ *  (`completion`: the uncommitted work of a fix after the last Step; its reports stay).
  *  Refuses (`dirty-outside-the-step`, nothing changed) when any other path is dirty, and (`step-already-committed`) a
  *  Step that has a commit. Never `git clean`, never a glob. */
 export function cmdDiscard(args: string[]): string {
   const p = parseArgs(args, []);
   const slug = checkSlug(p.positional[0]);
   if (p.positional.length > 2) refuse("too-many-arguments");
+  if (p.positional[1] === "completion") {
+    const last = listSteps(slug)?.at(-1);
+    if (last === undefined) return refuse(`no-section-8-in-${specPath(slug)}`);
+    if (currentStep(slug) !== null) return refuse("steps-not-committed");
+    requireWorkBranch();
+    takeLock();
+    return discardStep(slug, last, sliceManifest(slug), false);
+  }
   let step: number;
   if (p.positional[1] === "current") {
     if (listSteps(slug) === null) return refuse(`no-section-8-in-${specPath(slug)}`);
@@ -120,7 +135,7 @@ export function cmdDiscard(args: string[]): string {
 }
 
 /** The discard itself, with the manifest the caller worked out (`revise` computes it before the spec changes). With
- *  `logs` false only the work tree is touched (a completion fix that was blocked keeps its reports for the stop). */
+ *  `logs` false only the work tree is touched. */
 export function discardStep(slug: string, step: number, manifest: string[], logs: boolean): string {
   const dirt = classify(slug, manifest);
   if (dirt.outside.length > 0) {

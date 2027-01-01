@@ -3,6 +3,10 @@
 Status: **decided** (2026-12-10). Parts: 1 orchestrator, 2 [telemetry](telemetry.md), 3 [learning](learning.md), 4 [parallel work](parallel-work.md), 5 [verification](verification.md), 6 [after the merge](after-merge.md), 7 [intake](intake.md), 8 [build plan](build-plan.md);
 next: build step 1, `/ship-this`.
 
+> **Changed since (2026-12-31).** What happens after a failure is no longer fixed in code: every failure, the first included, goes to the
+> `factory-orchestrator` agent, which decides freely, three times per step, before the chat session rules. Where this page speaks of
+> two attempts, one fix or a retried fault, [stop-routing.md](stop-routing.md) and [conveyor.md](conveyor.md) are what holds.
+
 ## Problem
 
 Today the orchestrator is the chat session itself, following ~900 lines of prose state machine

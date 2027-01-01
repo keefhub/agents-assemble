@@ -36,6 +36,7 @@ export type SliceFacts = {
   faults: string[];
   blockedWorkers: string[];
   stops: string[];
+  decided: string[];
   revisions: number;
   corrections: number;
   reviseReasons: string[]; // the reason each spec-revise dispatch gave (`--reason`), "none recorded" for one that gave none
@@ -85,6 +86,7 @@ export function sliceFacts(slug: string, blocked: boolean): SliceFacts {
     faults: ev.filter((e) => e.type === "fault").map((e) => `${at(e)}${String(e.station)} ${String(e.outcome)} ${short(e.detail)}`),
     blockedWorkers: ev.filter((e) => e.type === "dispatch" && e.outcome === "blocked").map((e) => `${at(e)}${String(e.station)}${whyOf(e.detail)}`),
     stops: ev.filter((e) => e.type === "stop").map((e) => at(e) + String(e.outcome)),
+    decided: ev.filter((e) => e.type === "decision").map((e) => `${at(e)}${String(e.outcome)}: ${short(e.detail ?? "(reason not kept)")}`),
     revisions: revisionCount(slug),
     corrections: correctionCount(slug),
     reviseReasons: ev.filter((e) => e.type === "dispatch" && e.station === "spec-revise").map((e) => reasonOf(e.detail)),
@@ -122,6 +124,7 @@ function factsLines(f: SliceFacts): string[] {
   list("Worker faults", f.faults);
   list("Blocked workers", f.blockedWorkers);
   list("Stops", f.stops);
+  list("Decisions after a failure", f.decided);
   list("Commits with no Factory-Run trailer (made by a skill stage, such as the spec or the thermos fixes, or by hand)", f.outside);
   return out;
 }

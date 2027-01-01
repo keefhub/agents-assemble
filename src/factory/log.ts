@@ -17,6 +17,7 @@ type Ev = {
   model: string | null;
   tokens: { in: number; out: number; cacheRead: number; cacheWrite: number } | null;
   durationMs: number | null;
+  detail?: string | null;
 };
 
 export const logPath = (slug: string): string => path.join("docs", "features", slug, "log.md");
@@ -79,6 +80,15 @@ export function renderLog(slug: string, evs: Ev[]): string {
   }
   const stops = evs.filter((e) => e.type === "stop");
   if (stops.length > 0) out.push("", `Stops: ${stops.map((e) => e.outcome).join(", ")}`);
+
+  const failures = evs.filter((e) => e.type === "stop" || e.type === "decision");
+  if (failures.some((e) => e.type === "decision")) {
+    out.push("", "## Failures and what was decided", "");
+    for (const e of failures) {
+      const at = e.station === "completion" ? "completion" : e.step === null ? "run" : `step ${e.step}`;
+      out.push(e.type === "stop" ? `- ${at} failed: ${e.outcome}` : `  - ${e.outcome} decided: ${e.detail ?? "(reason not kept here)"}`);
+    }
+  }
 
   out.push("", "## Decisions and deviations", "");
   const decisions = decisionLines(slug);

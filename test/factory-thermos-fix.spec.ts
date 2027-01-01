@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { checkAddedStep, chooseHost, fixStepOf, stepsOf } from "../src/factory/thermosFix";
 import { stopTokenFor } from "../src/factory/stops";
-import { calls, factory, git, makeRepo, plan, SPEC, stations, subjects, write, type Fixture } from "./support/factory-fixtures";
+import { calls, factory, git, makeRepo, plan, SPEC, stations, subjects, write, type Fixture, stopFile } from "./support/factory-fixtures";
 
 // The conveyor's thermos fix (`factory thermos-fix <goal> <id> --brief <file> --files <paths>`, scripts/factory/thermosFix.ts):
 // refusals, the choice of the host slice, the code's check of the spec writer's one new Step (undone and stopped
@@ -189,16 +189,19 @@ test("E2E-124: a good writer's Step is committed as 'add a thermos fix step (B1)
   expect(calls(f)).toHaveLength(before);
 });
 
-test("E2E-125: resume after the spec commit does not dispatch the writer again; a BLOCKED Step is thermos-fix-refused", () => {
+test("E2E-125: resume after the spec commit does not dispatch the writer again; a BLOCKED Step waits for a decision like any other", () => {
   const f = makeGoal();
   // The Step is written and committed, then the build stops (the implementer is BLOCKED).
   const first = fix(f, [], plan(writer(withStep()), TESTS, { station: "implement", status: "BLOCKED" }));
-  expect(first.status).toBe(1);
-  expect(first.machine).toMatch(/^FACTORY: thermos-fix FAIL thermos-fix-refused/);
+  expect(first.status).toBe(3);
+  expect(first.machine).toBe("FACTORY: thermos-fix BLOCKED implement-blocked");
+  expect(stopFile(f)).toContain("decision 1 of 3 for step 3");
+  expect(fix(f, [], plan(TESTS, IMPL)).machine).toBe("FACTORY: thermos-fix REFUSED needs-a-decision");
+  expect(factory(f, ["decide", "demo", "--why", "x"]).status).toBe(0);
   expect(subjects(f)[0]).toBe("docs(demo): add a thermos fix step (B1)");
   expect(stations(f)).toEqual(["spec-revise", "tests", "implement"]);
   expect(grepCount(f, "^docs\\(demo\\): (correct the plan|revise the spec) after a blocked task")).toBe(0);
-  // The blocked step's partial work was discarded; the same command goes on from the Step, with no second writer.
+  // The same command goes on from the Step, with no second writer.
   const second = fix(f, [], plan(writer(withStep() + "\nDO-NOT-WRITE\n"), TESTS, IMPL));
   expect(second.status, second.text).toBe(0);
   expect(second.text).toContain("resuming: the Step for B1 is step 3 of demo");
@@ -214,6 +217,7 @@ test("E2E-126: a writer dispatch fault after the writer edited the spec leaves a
   expect(git(f.dir, "rev-parse", "HEAD")).toBe(head);
   expect(fs.readFileSync(path.join(f.dir, "docs/features/demo/spec.md"), "utf8")).toBe(SHARED_SPEC);
   expect(git(f.dir, "status", "--porcelain", "--", "docs/features/demo/spec.md", "docs/features/demo/impact.md")).toBe("");
+  expect(factory(f, ["decide", "demo", "--why", "x"]).status).toBe(0);
   const second = fix(f, [], plan(writer(withStep()), TESTS, IMPL));
   expect(second.status, second.text).toBe(0);
   expect(second.machine).toMatch(/^FACTORY: thermos-fix OK thermos fix B1: step 3 of demo/);
@@ -263,14 +267,10 @@ test("E2E-135: a BLOCKED host slice is never chosen, even when its spec lists th
   expect(r.text).toContain("host slice: other (no slice lists the finding's files: the last slice in Run order)");
 });
 
-test("E2E-136: a BLOCKED Step's partial work is discarded; a rerun that finds the work done still records the thermos-fix event once", () => {
+test("E2E-136: a rerun that finds the work done still records the thermos-fix event once", () => {
   const f = makeGoal();
-  const first = fix(f, [], plan(writer(withStep()), TESTS, { station: "implement", status: "BLOCKED", write: { "src/b.ts": "export const partial = 1;\n" } }));
-  expect(first.machine).toMatch(/^FACTORY: thermos-fix FAIL thermos-fix-refused/);
-  expect(fs.existsSync(path.join(f.dir, "e2e/g-thermos-b1.spec.ts"))).toBe(false);
-  expect(git(f.dir, "status", "--porcelain", "--", "src", "e2e")).toBe("");
-  const second = fix(f, [], plan(writer(withStep()), TESTS, IMPL));
-  expect(second.status, second.text).toBe(0);
+  const first = fix(f, [], plan(writer(withStep()), TESTS, IMPL));
+  expect(first.status, first.text).toBe(0);
   const events = path.join(f.dir, "docs/requirements/g-events.jsonl");
   const count = (): number => fs.readFileSync(events, "utf8").split("\n").filter((l) => l.includes('"thermos-fix"')).length;
   expect(count()).toBe(1);
@@ -280,13 +280,4 @@ test("E2E-136: a BLOCKED Step's partial work is discarded; a rerun that finds th
   expect(count()).toBe(1);
   expect(fix(f, [], plan(writer(withStep()))).machine).toBe("FACTORY: thermos-fix OK already-done");
   expect(count()).toBe(1);
-});
-
-test("E2E-154: a BLOCKED Step's reason survives the discard: the worker's report is kept under blocked/ and its summary is in the stop", () => {
-  const f = makeGoal();
-  const r = fix(f, [], plan(writer(withStep()), TESTS, { station: "implement", status: "BLOCKED", report: { summary: "STUB-WHY-BLOCKED" } }));
-  expect(r.machine).toMatch(/^FACTORY: thermos-fix FAIL thermos-fix-refused/);
-  expect(stopText(f, "demo")).toContain("reason: STUB-WHY-BLOCKED");
-  const kept = path.join(f.dir, ".run-logs/demo/blocked/thermos-b1");
-  expect(fs.readdirSync(kept).some((n) => /^implement-3-a\d+\.json$/.test(n))).toBe(true);
 });

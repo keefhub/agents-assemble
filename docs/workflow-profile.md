@@ -87,8 +87,8 @@ worker's brief is its agent definition in agents-assemble `agents/` (a repositor
 
 | Role | Agent | Does | Never |
 | --- | --- | --- | --- |
-| Orchestrator (the chat session) | — | Starts a stage, hands over the slug, runs acceptance, thermos and the pull request of `/agentic-run`, updates the docs the workers cannot, decides every stop and blocker itself ([docs/factory/stop-routing.md](factory/stop-routing.md)), never asks the user after the intent read-back | Writes production code or tests; reads the spec or a diff |
-| Factory orchestrator | `factory-orchestrator` (Opus) | Runs `npm run factory` for one slug: `check-tree`, spec dispatches, `step` per task, `revise` on `BLOCKED`, `complete`, writes `completion.md`; never restores or deletes a file itself (`discard` does, by path) | Writes code, tests or specs; reads the story, spec, a packet or a diff; merges; pushes to a protected branch |
+| Orchestrator (the chat session) | — | Starts a stage, hands over the slug, runs acceptance, thermos and the pull request of `/agentic-run`, updates the docs the workers cannot, rules on what the factory orchestrator could not settle in three decisions (three rulings per step, [docs/factory/stop-routing.md](factory/stop-routing.md)), never asks the user after the intent read-back | Writes production code or tests; reads the spec or a diff |
+| Factory orchestrator | `factory-orchestrator` (Opus) | Runs `npm run factory` for one slug: `check-tree`, spec dispatches, `step` per task, `complete`, writes `completion.md`. After every failure it looks into what went wrong and decides who does what about it, at most three times per step; never restores or deletes a file itself (`discard` does, by path) | Writes code, tests or specs; reads the story, spec, a packet or a diff while everything passes; calls a step passed; merges; pushes to a protected branch |
 | Spec writer | `pipeline-spec-writer` | Writes `spec.md` and `impact.md` from the story path; applies review findings from report paths; decides open questions itself and records them `[auto]`; revises the spec when a task is blocked on it | Rules against the story; commits |
 | Spec reviewers | `spec-codebase-verifier`, `spec-cold-reader` | The independent review of a spec, one round (`/enhance-this-spec` runs the same two, up to two rounds) | Edit files |
 | Test author | `pipeline-test-author` | Writes the failing tests for a Step's `E2E-` rows before any implementation | Writes production code |
@@ -99,21 +99,18 @@ worker's brief is its agent definition in agents-assemble `agents/` (a repositor
 | Thermos reviewers | `thermo-nuclear-review-subagent`, `thermo-nuclear-code-quality-review-subagent` | The branch review of an autonomous run, stations `thermos-bugs`, `thermos-quality` | Edit files |
 | Feature reviewer | `pipeline-feature-reviewer` | Reviews the whole feature once, after the last task, the build and the feature's own spec. The only LLM review of the low-tier tasks, and the one worker that reads the whole spec | Edit files |
 
-**Escalation chain for one task.** Attempt 1 → (on failure, a second mechanical-gate fail in the same
-attempt, or a risk review still failing after one fix) attempt 2, a fresh implementer given the
-failed attempt's report → a stop, which the orchestrator decides and resumes from (`docs/factory/stop-routing.md`), never a question for the user. `npm run factory -- step` keeps the count: the
-worker reports `.run-logs/<slug>/reports/<station>-<step>-a<N>.json` carry the attempt, so it
-survives a restarted session.
+**What happens when something fails.** The command ends and says what went wrong, in full, with where the evidence is. It retries
+and fixes nothing. The `factory-orchestrator` looks into it and decides freely: who does what, in what order, with what instructions. It
+records why (`npm run factory -- decide`), has it done, and runs the same command again, so the same checks judge the result. After three
+decisions on one step the chat session rules, which gives three more; after three rulings the step is left open for the owner, first in the
+draft pull request ([docs/factory/stop-routing.md](factory/stop-routing.md)). The commands keep the count in `events.jsonl`, so it survives a restarted session.
 
-**A blocked task is not a failed attempt and not a question for the user.** When a worker reports
-`BLOCKED` or a Stop-if condition, `npm run factory -- revise` (run by the `factory-orchestrator`) hands the question to the spec writer, which decides it
-(`[auto]`), amends the Step; the command commits the revision, discards the task's own work and run-log files, and the task starts again from a fresh packet. The command counts the
-auto-revisions: at most two per feature; after that, or when the writer itself is blocked, it is a stop the orchestrator decides (`docs/factory/stop-routing.md`).
+**A blocked task is a failure like any other, and not a question for the user.** When a worker reports `BLOCKED`, the orchestrator
+decides. When the spec is what is wrong it runs `npm run factory -- revise`: the spec writer settles the question (`[auto]`) and amends
+the Step; the command commits the revision, discards the task's own work and run-log files, and the task starts again from a fresh packet.
+At most two such revisions per feature, and three corrections of the plan alone.
 
-**The pipeline is meant to run without the user.** The only stops are the ones in
-`docs/factory/conveyor.md` § Stops (a story that cannot be specified without a new dependency, a
-secret, or a ruling on content or hosting; a task that failed; auto-revisions exhausted; the
-Completion run or the feature review still failing after one fix; and the like).
+**The pipeline is meant to run without the user.** What a failure can be called is in `docs/factory/conveyor.md` § Stops.
 
 ## Phases
 
@@ -142,7 +139,7 @@ The tier is computed by the gate script, never judged.
   `.claude/repo-profile.md` § Gate risk tiers names as high risk, or an invariant in `CLAUDE.md`.
 - An escalation trigger fired: a file outside the Step's manifest; a locked test changed in how it
   runs (`locked-test-edited`; a change to its titles or assertions fails the gate); the implementer
-  reported a deviation; this is attempt 2; a test passed before the change; the script printed a
+  reported a deviation; a test passed before the change; the script printed a
   warning the orchestrator could not clear. The script sees the first two itself; the orchestrator
   passes the others with `--escalate <reasons>` (comma-separated). More than about 150 changed
   non-test lines, or a Step of more than six non-test files, is a note for the feature review, not

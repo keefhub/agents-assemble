@@ -1,7 +1,7 @@
 // The lock on a Step's tests. `red` copies every test file the Step has changed to `.run-logs/<slug>/locked-<N>/` once the
 // red check holds; from then on the gate compares each test file with that copy (one the Step had not changed, with HEAD) and fails
 // a title or an assertion that moved (`LOCKED`, src/sh/check-task.sh). Only the conveyor renews the copy, after a change
-// to an old test that a diagnosis asked for (diagnose.ts). A completion fix has no lock: its Step is committed already.
+// by a test author the factory-orchestrator sent (send.ts). A completion fix has no lock: its Step is committed already.
 
 import fs from "node:fs";
 import path from "node:path";

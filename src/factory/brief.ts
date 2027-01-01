@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { GateFile } from "./gates";
+import { MAX_DECISIONS, MAX_RULINGS, failed, nameOf, nextLines } from "./ledger";
 import { checkSlug, committedSteps, git, lastAttempt, parseArgs, readJson, refuse, runDir, say, treeHash } from "./lib";
 import { MAX_CORRECTIONS, correctionCount } from "./planCorrection";
 import { listSteps } from "./spec";
@@ -43,7 +44,9 @@ export function cmdBrief(args: string[]): string {
   if (fs.existsSync(stop)) say(`open stop: ${(/- Reason: (.*)/.exec(fs.readFileSync(stop, "utf8")) ?? [])[1] ?? "unknown"} (${stop})`);
   else say("open stops: none");
 
-  const stepAttempts = current === null ? 0 : lastAttempt(slug, current);
-  say(`limits used: attempts for the current step ${stepAttempts}/2, spec revisions ${revisions}/2, plan corrections ${correctionCount(slug)}/${MAX_CORRECTIONS}`);
+  const f = failed(slug);
+  if (f?.ledger.open === true) for (const l of nextLines(slug, f.where, f.ledger)) say(l);
+  if (f !== null) say(`decisions used for ${nameOf(f.where)}: ${f.ledger.decisions}/${MAX_DECISIONS}, rulings ${f.ledger.rulings}/${MAX_RULINGS}`);
+  say(`limits used: spec revisions ${revisions}/2, plan corrections ${correctionCount(slug)}/${MAX_CORRECTIONS}`);
   return `${doneCount}/${steps.length} steps done`;
 }

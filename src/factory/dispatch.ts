@@ -7,7 +7,8 @@ import { appendEvent, checkSlug, checkStep, fail, featureScope, goalScope, lastF
 import { briefGuards } from "./guards";
 import { validate, type Schema } from "./schema";
 import { STATIONS, type Station } from "./stations";
-import { eventWhy } from "./stop";
+import { eventWhy } from "./privacy";
+import { lastActs, readWorkerLog, workerLogFile } from "./workerLog";
 
 const LEVELS = ["L1", "L2", "L3", "L4"];
 /** Why a spec is revised (docs/factory/telemetry.md): a review, the lint, a blocked Step, a thermos finding or an owner ruling. */
@@ -63,19 +64,15 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
 }
 
-/** Reads the `claude --output-format json` answer. Anything but a clean, schema-valid structured answer is a fault. */
-function readAnswer(run: ReturnType<typeof sh>, schema: Schema, wallMs: number): Answer {
+/** Reads the worker's answer from its output file. Anything but a clean, schema-valid structured answer is a fault. */
+function readAnswer(run: ReturnType<typeof sh>, file: string, schema: Schema, wallMs: number): Answer {
   const timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
-  let json: Record<string, unknown> | null = null;
-  try {
-    json = JSON.parse(String(run.stdout ?? "")) as Record<string, unknown>;
-  } catch {
-    json = null;
-  }
-  const session = json && typeof json.session_id === "string" ? json.session_id : null;
+  const log = readWorkerLog(file);
+  const json = log.result;
+  const session = log.session;
   const usage = (json?.usage ?? {}) as Record<string, unknown>;
   const used = json?.modelUsage && typeof json.modelUsage === "object" ? Object.keys(json.modelUsage as object) : [];
-  const model = used[0] ?? null;
+  const model = used[0] ?? log.model;
   const bad = (reason: string, raw?: unknown): Answer => ({ ok: false, reason, session, model, ...(raw === undefined ? {} : { raw }) });
   if (timedOut) return bad("timeout");
   if (run.error) return bad(`spawn-error-${(run.error as NodeJS.ErrnoException).code ?? "unknown"}`);
@@ -138,7 +135,7 @@ function promptHead(station: Station, stationName: string, scope: Scope, step: n
 }
 
 export function cmdDispatch(args: string[]): string {
-  const p = parseArgs(args, ["attempt", "level", "brief", "timeout-min", "reason"]);
+  const p = parseArgs(args, ["attempt", "level", "brief", "timeout-min", "reason"], ["once"]);
   const [stationName, slugArg, stepArg] = p.positional;
   if (p.positional.length > 3) refuse("too-many-arguments");
   const station = STATIONS[stationName ?? ""];
@@ -228,8 +225,10 @@ export function cmdDispatch(args: string[]): string {
     station.tier,
     "--json-schema",
     JSON.stringify(schema),
+    // A stream, written to a file as it comes: a worker stopped at its time limit still leaves what it did (workerLog.ts).
     "--output-format",
-    "json",
+    "stream-json",
+    "--verbose",
     "--max-turns",
     String(station.maxTurns),
     "--permission-mode",
@@ -244,12 +243,27 @@ export function cmdDispatch(args: string[]): string {
 
   let last: Extract<Answer, { ok: false }> | null = null;
   let leftOut: string[] = []; // the files the first try's `read` missed: the second try's prompt names them
-  for (let tryNo = 1; tryNo <= 2; tryNo++) {
+  // `--once`: every fault goes straight to whoever decides. Without it (the stations no orchestrator stands behind) a broken
+  // answer is asked for once more; a worker that ran out of time never is, since the same instructions end the same way.
+  const tries = p.bools.has("once") ? 1 : 2;
+  for (let tryNo = 1; tryNo <= tries; tryNo++) {
     if (tryNo === 2 && leftOut.length > 0) argv[1] = `${prompt}\nYour previous answer's \`read\` was missing these files; read them and list them in \`read\`, in addition to what you already read: ${leftOut.join(", ")}`;
-    say(`dispatch ${stationName} ${slug} ${label} attempt ${attempt} (try ${tryNo}/2, ${station.tier}, up to ${timeoutMin} min)`);
+    say(`dispatch ${stationName} ${slug} ${label} attempt ${attempt} (try ${tryNo}/${tries}, ${station.tier}, up to ${timeoutMin} min)`);
     const started = Date.now();
-    const run = sh(bin, argv, { timeout: Math.round(timeoutMin * 60_000), input: "" });
-    let answer = readAnswer(run, schema, Date.now() - started);
+    const output = workerLogFile(slug, stationName, label, attempt);
+    // Files, not pipes: a server the worker left running would hold a pipe open, and this command with it, long past the limit.
+    const errorFile = output.replace(/\.jsonl$/, ".err");
+    const fds = [fs.openSync(output, "w"), fs.openSync(errorFile, "w")];
+    let run: ReturnType<typeof sh>;
+    try {
+      run = sh(bin, argv, { timeout: Math.round(timeoutMin * 60_000), stdio: ["ignore", ...fds] });
+    } finally {
+      for (const fd of fds) fs.closeSync(fd);
+    }
+    const errors = fs.readFileSync(errorFile, "utf8").trim();
+    if (errors === "") fs.rmSync(errorFile);
+    const wallMs = Date.now() - started;
+    let answer = readAnswer(run, output, schema, wallMs);
     if (answer.ok && station.inputBrief && brief !== undefined) {
       // A review that did not read the input brief and every part it lists never saw the whole diff: it counts as a fault, not as a pass.
       const miss = missingReads(answer.report.read, brief, station.briefKeys);
@@ -312,6 +326,10 @@ export function cmdDispatch(args: string[]): string {
     }
     last = answer;
     warn(`station fault (${answer.reason.split(" ")[0]}) on try ${tryNo}`);
+    // What happened, as facts: whoever decides what to do next has nothing else to go by.
+    say(answer.reason === "timeout" ? `The ${stationName} worker was stopped at its limit of ${timeoutMin} minutes.` : `The ${stationName} worker gave no usable answer after ${(wallMs / 60_000).toFixed(1)} minutes: ${answer.reason}`);
+    for (const l of lastActs(readWorkerLog(output), output)) say(l);
+    if (errors !== "") say(`Its error output: ${errors}`);
     // A structured answer that was rejected is kept, so a stop can be inspected.
     let saved = "";
     if (answer.raw !== undefined) {
@@ -320,7 +338,8 @@ export function cmdDispatch(args: string[]): string {
       saved = ` [saved ${faultFile}]`;
       say(`FAULT ANSWER: ${faultFile}`);
     }
-    appendEvent({ type: "fault", slug: scope, step, station: stationName, attempt, outcome: answer.reason.split(" ")[0], model: answer.model, session: answer.session, detail: answer.reason.slice(0, Math.max(0, 200 - saved.length)) + saved });
+    appendEvent({ type: "fault", slug: scope, step, station: stationName, attempt, outcome: answer.reason.split(" ")[0], model: answer.model, session: answer.session, detail: answer.reason.slice(0, Math.max(0, 200 - saved.length)) + saved, durationMs: wallMs });
+    if (answer.reason === "timeout") break;
   }
   say(`last fault: ${last?.reason ?? "unknown"}`);
   return fail(last?.reason.startsWith("review-incomplete") ? "review-incomplete" : "station-fault");

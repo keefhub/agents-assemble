@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { revisionCount } from "./brief";
+import { clearStop, requireDecision } from "./ledger";
 import { MAX_CORRECTIONS, correctionCount, newScreens, ruleText } from "./planCorrection";
 import { cmdDispatch } from "./dispatch";
 import { capture, checkSlug, commitFailure, commitPaths, git, gitLiteral, lastFeatureAttempt, parseArgs, pushHead, readJson, refuse, requireWorkBranch, runDir, say, takeLock, warn } from "./lib";
@@ -54,9 +55,12 @@ export function cmdRevise(args: string[]): string {
   if (listSteps(slug) === null) return refuse(`no-section-8-in-${specPath(slug)}`);
   const branch = requireWorkBranch();
   takeLock();
-  fs.rmSync(path.join(runDir(slug), "stop.md"), { force: true }); // a resumed run is no longer stopped
+  const current = currentStep(slug);
+  const where = current ?? "completion";
+  requireDecision(slug, where);
+  clearStop(slug); // a resumed run is no longer stopped
   const pr = p.bools.has("pr") && !p.bools.has("no-push") ? branch : null;
-  const stop = (reason: string, lines: string[]): never => failWithStop(slug, reason, lines, { detailName: "stop-detail-revise", branch: pr, step: currentStep(slug) });
+  const stop = (reason: string, lines: string[]): never => failWithStop(slug, reason, lines, { detailName: "stop-detail-revise", branch: pr, step: current, where });
   const summaryOf = (file: string): string[] => {
     const r = readJson<{ summary?: string }>(file);
     return [`report: ${file}`, ...(r?.summary === undefined ? [] : [r.summary])];
@@ -64,7 +68,7 @@ export function cmdRevise(args: string[]): string {
 
   // The blocked step and what it may leave in the tree are read from the spec as it is now: the writer may rewrite
   // the Step's Files, and a manifest read afterwards would miss what the blocked work created.
-  const blocked = currentStep(slug);
+  const blocked = current;
   const manifest = blocked === null ? null : stepManifest(slug, blocked);
 
   const revisions = revisionCount(slug);
@@ -91,7 +95,7 @@ export function cmdRevise(args: string[]): string {
     ...(planOnly ? [``, `The rule revisions are used up: change nothing outside Section 8 and the Version history. If the plan alone cannot answer the report, report BLOCKED with the reason.`] : []),
     ``,
   ].join("\n"));
-  const d = capture(() => cmdDispatch(["spec-revise", slug, "--attempt", String(attempt), "--brief", reviseBrief, "--reason", blocked === null ? "blocked" : `blocked:${blocked}`]));
+  const d = capture(() => cmdDispatch(["spec-revise", slug, "--attempt", String(attempt), "--brief", reviseBrief, "--reason", blocked === null ? "blocked" : `blocked:${blocked}`, "--once"]));
   if (d.finish !== null) {
     if (d.finish.verdict === "REFUSED") throw d.finish; // refused before the worker ran: nothing to stop
     return stop("station-fault", d.lines);

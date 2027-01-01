@@ -17,9 +17,9 @@
 #                                  a '+' refspec (git push origin +main), or a forced ref update through
 #                                  the API (gh api ... force=true). Refused in every session: nobody force
 #                                  pushes to any branch. A plain git push, and gh pr create, are allowed.
-#   - the conveyor raced or cut off: 'npm run factory -- step|revise', and 'complete --verify', in the
-#                                  foreground (the tool's time limit kills them mid-gate and costs the step
-#                                  an attempt; run them with run_in_background); any conveyor command under
+#   - the conveyor raced or cut off: 'npm run factory -- step|send|revise', and 'complete --verify', in the
+#                                  foreground (the tool's time limit kills them mid-gate, with no record of
+#                                  what failed; run them with run_in_background); any conveyor command under
 #                                  'timeout'; and, while a conveyor command holds .run-logs/factory.lock, a
 #                                  build or test run (playwright test, next build|start, npm run build|verify|
 #                                  test:e2e|check:task) by anything but the conveyor's own workers, which
@@ -270,8 +270,8 @@ analyze() {
     done
     if [ "$background" != true ]; then
       case "$sub" in
-        step|revise)
-          block "refused: 'factory $sub' runs workers and the gate and can take longer than a foreground command may run (it is killed at the tool's time limit, and the kill costs the step an attempt). Run it with run_in_background: true and wait for it to finish."
+        step|send|revise)
+          block "refused: 'factory $sub' runs workers and the gate and can take longer than a foreground command may run (it is killed at the tool's time limit, and nothing then records what failed). Run it with run_in_background: true and wait for it to finish."
           return 0 ;;
         complete)
           if [[ "$joined" == *" --verify "* ]]; then

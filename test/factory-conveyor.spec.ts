@@ -64,7 +64,7 @@ test("E2E-03: the prompt is paths and ids only and the call carries the station'
   const flag = (name: string): string => argv[argv.indexOf(name) + 1];
   expect(flag("--agent")).toBe("pipeline-implementer");
   expect(flag("--model")).toBe("sonnet");
-  expect(flag("--output-format")).toBe("json");
+  expect(flag("--output-format")).toBe("stream-json");
   expect(Number(flag("--max-turns"))).toBeGreaterThan(0);
   expect(flag("--permission-mode")).toBe("acceptEdits");
   expect(argv).toContain("--allowedTools");
@@ -95,7 +95,7 @@ test("E2E-04: a valid answer writes the report and one schema-valid event with n
   expect(raw.replace(String(e.ts), "")).not.toMatch(/cost|usd|0\.5/i);
 });
 
-test("E2E-05: an invalid answer is a fault, retried once, then FAIL station-fault with no report", () => {
+test("E2E-05: an invalid answer is a fault, asked for once more when no orchestrator stands behind the command, then FAIL station-fault with no report", () => {
   const f = makeRepo();
   const r = factory(f, ["dispatch", "implement", "demo", "1"], { STUB_MODE: "invalid" });
   expect(r.status).toBe(1);
@@ -133,7 +133,27 @@ test("E2E-08: a worker that outlasts --timeout-min is a timeout fault", () => {
   const r = factory(f, ["dispatch", "implement", "demo", "1", "--timeout-min", "0.02"], { STUB_MODE: "slow" });
   expect(r.status).toBe(1);
   expect(r.machine).toBe("FACTORY: dispatch FAIL station-fault");
-  expect(events(f).map((e) => e.outcome)).toEqual(["timeout", "timeout"]);
+  expect(events(f).map((e) => e.outcome)).toEqual(["timeout"]); // the same instructions would end the same way
+});
+
+test("E2E-200: a worker stopped at its limit leaves everything it did: the last command, what it said, its session, model and time, and a server it left running holds nothing up", () => {
+  const f = makeRepo();
+  const started = Date.now();
+  const r = factory(f, ["dispatch", "implement", "demo", "1", "--timeout-min", "0.03"], { STUB_MODE: "hang" });
+  expect(Date.now() - started).toBeLessThan(20_000); // not held open by the leftover process, which lives 40 seconds
+  expect(r.machine).toBe("FACTORY: dispatch FAIL station-fault");
+  expect(r.text).toContain("The implement worker was stopped at its limit of 0.03 minutes.");
+  expect(r.text).toContain("The last thing it ran (started 2026-12-30T15:20:00.000Z), which had not finished: npx playwright test --HANGS-62");
+  expect(r.text).toContain("The last thing it said: SAID-61 now the whole suite");
+  const log = ".run-logs/demo/workers/implement-1-a1.jsonl";
+  expect(r.text).toContain(`Its full output: ${log}`);
+  expect(fs.readFileSync(path.join(f.dir, log), "utf8")).toContain("SAID-61");
+  expect(events(f)[0]).toMatchObject({ type: "fault", outcome: "timeout", session: "sess-1", model: "claude-sonnet-5-5" });
+  expect(Number(events(f)[0].durationMs)).toBeGreaterThan(1000);
+  // The next run keeps the first one's output.
+  factory(f, ["dispatch", "implement", "demo", "1"]);
+  expect(fs.readdirSync(path.join(f.dir, ".run-logs/demo/workers")).sort()).toEqual(["implement-1-a1-2.jsonl", "implement-1-a1.jsonl"]);
+  expectValidEvents(f);
 });
 
 test("E2E-09: the search station runs the code-search agent on haiku", () => {
@@ -701,6 +721,8 @@ test("E2E-92: the hook keeps long conveyor commands in the background, out of ti
   expect(bash("timeout 600 npm run factory -- step demo 2 --pr").stderr).toContain("must not run under 'timeout'");
   expect(bash("npm run factory -- step demo 2 --pr").status).toBe(2);
   expect(bash("npm run factory -- revise demo --brief r.json").status).toBe(2);
+  expect(bash("npm run factory -- send fix demo 2 --brief r.md").status).toBe(2);
+  expect(bash("npm run factory -- decide demo --why r.md").status).toBe(0);
   expect(bash("npm run -s factory -- step demo 2").status).toBe(2);
   expect(bash("npm run factory step demo 2").status).toBe(2);
   expect(bash("npm run factory -- complete demo --verify --pr").status).toBe(2);

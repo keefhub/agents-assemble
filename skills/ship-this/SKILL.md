@@ -26,7 +26,7 @@ which it runs unchanged, with a short interview in front and the thermos stage o
    | --- | --- |
    | no `docs/requirements/<slug>-intent.md`, or one not `Status: ready` | Follow [`/agentic-intent`](../agentic-intent/SKILL.md) in **short** mode for `<slug>`, with the owner's feature text as the opening statement. |
    | intent ready, no `docs/requirements/<slug>.md` | Follow [`/agentic-discover`](../agentic-discover/SKILL.md) for `<slug>`. |
-   | decomposition present | Follow [`/agentic-run`](../agentic-run/SKILL.md) for `<slug>` (with `local` if given). It runs the design stage first (one design for the whole goal, `npm run factory -- design <slug>`); its build stage then hands each slice to the `factory-orchestrator` agent (the conveyor); a stop (a failed `step`, or `npm run factory -- stop <slice> <reason> --pr`) is decided by the orchestrator, which resumes the run ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md)); a draft pull request the conveyor opened is updated by `/agentic-run`, never duplicated or waited on. It runs to the pull request, the thermos stage included, then the after-action review (`npm run factory -- review-run <slug> --pr`). |
+   | decomposition present | Follow [`/agentic-run`](../agentic-run/SKILL.md) for `<slug>` (with `local` if given). It runs the design stage first (one design for the whole goal, `npm run factory -- design <slug>`); its build stage then hands each slice to the `factory-orchestrator` agent (the conveyor); the agent decides every failure inside it, and what it could not settle in three decisions this session rules on and resumes ([node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md)); a draft pull request the conveyor opened is updated by `/agentic-run`, never duplicated or waited on. It runs to the pull request, the thermos stage included, then the after-action review (`npm run factory -- review-run <slug> --pr`). |
 
    Read each skill when you reach it, not before. Go straight from one stage to the next.
 4. **Commit the intent.** `/agentic-intent` never commits: once the owner confirms the read-back, commit the
@@ -36,7 +36,7 @@ which it runs unchanged, with a short interview in front and the thermos stage o
 ## Rules
 
 - **The interview is the only time the owner is asked.** After the owner confirms the read-back, never ask again:
-  every later question, stop or blocker is decided by the orchestrator (`[auto]`, or a ruling as [node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md) says) and the run carries on. It never ends for the owner.
+  every later question or failure is decided by the `factory-orchestrator` agent, then by this session (`[auto]`, or a ruling as [node_modules/agents-assemble/docs/factory/stop-routing.md](node_modules/agents-assemble/docs/factory/stop-routing.md) says) and the run carries on. What neither could settle is left open, first in the draft pull request; nothing waits for the owner.
 - Every rule of the skills it runs, and of `CLAUDE.md` § Never violate, still holds: in particular only what intent
   §4 approves may be added, and a pull request is never merged.
 
